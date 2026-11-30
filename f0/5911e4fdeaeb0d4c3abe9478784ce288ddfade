@@ -1,0 +1,19 @@
+src/main/java/com/example/rfidmqtt/LabRuntime.java
+  s_da8fee9a732e94::t_e54d5540fd7302 42-45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "f05911e4fdeaeb0d4c3abe9478784ce288ddfade",
+  "prompts": {},
+  "sessions": {
+    "s_da8fee9a732e94": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_dd21c4612ffe7YLdKah95czX0f",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "human_author": "Juan Pablo Jimenez <juanpje@ext.inditex.com>"
+    }
+  }
+}
