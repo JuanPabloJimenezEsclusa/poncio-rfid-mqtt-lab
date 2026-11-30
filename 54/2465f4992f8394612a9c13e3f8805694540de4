@@ -1,0 +1,22 @@
+README.md
+  h_69a26a9b4aee33 398,407
+src/main/java/com/example/rfidmqtt/bridge/LlrpClient.java
+  h_69a26a9b4aee33 154-157
+src/main/java/com/example/rfidmqtt/llrp/Llrp.java
+  h_69a26a9b4aee33 158-175
+src/main/java/com/example/rfidmqtt/reader/VirtualLlrpReader.java
+  h_69a26a9b4aee33 23,50-59,80,190,202,304,307,309-319,339,343,408
+src/test/java/com/example/rfidmqtt/reader/RoSpecStateMachineTest.java
+  h_69a26a9b4aee33 1-66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "542465f4992f8394612a9c13e3f8805694540de4",
+  "prompts": {},
+  "humans": {
+    "h_69a26a9b4aee33": {
+      "author": "Juan Pablo Jimenez <juanpje@ext.inditex.com>"
+    }
+  }
+}
