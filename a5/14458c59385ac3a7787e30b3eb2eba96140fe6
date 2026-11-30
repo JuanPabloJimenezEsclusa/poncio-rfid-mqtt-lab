@@ -1,0 +1,19 @@
+src/main/resources/static/vendor/mqtt.min.js
+  s_da8fee9a732e94::t_a2a6132e3349c9 1-19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "a514458c59385ac3a7787e30b3eb2eba96140fe6",
+  "prompts": {},
+  "sessions": {
+    "s_da8fee9a732e94": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_dd21c4612ffe7YLdKah95czX0f",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "human_author": "Juan Pablo Jimenez <juanpje@ext.inditex.com>"
+    }
+  }
+}
