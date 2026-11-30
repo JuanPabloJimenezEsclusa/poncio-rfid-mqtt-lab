@@ -1,0 +1,21 @@
+src/main/resources/static/app.css
+  s_da8fee9a732e94::t_f267ab08312cb6 85-95,113-114
+src/main/resources/static/index.html
+  s_da8fee9a732e94::t_84d0c85b3cfe8b 25,58-59,62-64,69,83,85-86,90,128
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "f5744cbbb674265f0c96ac51574dcdcbd33a2655",
+  "prompts": {},
+  "sessions": {
+    "s_da8fee9a732e94": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_dd21c4612ffe7YLdKah95czX0f",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "human_author": "Juan Pablo Jimenez <juanpje@ext.inditex.com>"
+    }
+  }
+}
