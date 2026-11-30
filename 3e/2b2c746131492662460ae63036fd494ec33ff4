@@ -1,0 +1,30 @@
+grafana/dashboards/rfid-lab.json
+  s_da8fee9a732e94::t_fba7370191ce64 14,79,83,85-86,94,159,163,165-166,174,250,256-257,265,352,358-359,369-373,387
+docker-compose.yml
+  h_69a26a9b4aee33 27,56,101
+grafana/provisioning/dashboards/dashboards.yml
+  h_69a26a9b4aee33 15
+src/main/java/com/example/rfidmqtt/bridge/MqttGateway.java
+  h_69a26a9b4aee33 50,85,154,200-201,225-226,228,245,247,311,348,351,373
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "3e2b2c746131492662460ae63036fd494ec33ff4",
+  "prompts": {},
+  "humans": {
+    "h_69a26a9b4aee33": {
+      "author": "Juan Pablo Jimenez <juanpje@ext.inditex.com>"
+    }
+  },
+  "sessions": {
+    "s_da8fee9a732e94": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_dd21c4612ffe7YLdKah95czX0f",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "human_author": "Juan Pablo Jimenez <juanpje@ext.inditex.com>"
+    }
+  }
+}
