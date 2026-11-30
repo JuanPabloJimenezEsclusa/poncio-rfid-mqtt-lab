@@ -1,0 +1,31 @@
+.gitignore
+  s_da8fee9a732e94::t_97d2b1d696404f 4-7
+docker-compose.secure.yml
+  s_da8fee9a732e94::t_1b8058de8dc118 1-15
+grafana/dashboards/rfid-lab.json
+  s_da8fee9a732e94::t_850c48a705a363 1-391
+grafana/provisioning/dashboards/dashboards.yml
+  s_da8fee9a732e94::t_1b3f3aae803e4d 1-15
+grafana/provisioning/datasources/timescaledb.yml
+  s_da8fee9a732e94::t_0ef9bf0ef9d705 1-21
+mosquitto/secure/acl
+  s_da8fee9a732e94::t_f3ffb7e2a66e84 1-17
+mosquitto/secure/mosquitto.conf
+  s_da8fee9a732e94::t_4f3d7d76278199 1-27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "7e8514dc4c6a09d21ae5f399fec11c8e99c14a3e",
+  "prompts": {},
+  "sessions": {
+    "s_da8fee9a732e94": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_dd21c4612ffe7YLdKah95czX0f",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "human_author": "Juan Pablo Jimenez <juanpje@ext.inditex.com>"
+    }
+  }
+}
