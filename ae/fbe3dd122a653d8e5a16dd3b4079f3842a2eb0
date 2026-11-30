@@ -1,0 +1,19 @@
+grafana/dashboards/rfid-lab.json
+  s_da8fee9a732e94::t_fba7370191ce64 14,79,83,85-86,94,159,163,165-166,174,250,256-257,265,352,358-359,369-373,387
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "aefbe3dd122a653d8e5a16dd3b4079f3842a2eb0",
+  "prompts": {},
+  "sessions": {
+    "s_da8fee9a732e94": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_dd21c4612ffe7YLdKah95czX0f",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "human_author": "Juan Pablo Jimenez <juanpje@ext.inditex.com>"
+    }
+  }
+}
