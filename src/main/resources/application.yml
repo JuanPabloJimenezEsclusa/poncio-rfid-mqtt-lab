@@ -1,0 +1,35 @@
+server.port: 8080
+lab:
+  mqtt:
+    url: tcp://localhost:1883
+    topic-root: rfid
+    # username / password / ca-cert: solo con el perfil seguro (docker-compose.secure.yml)
+
+  # Un lector = lector virtual (o real) + cliente LLRP + gateway MQTT. Cada uno con su puerto y topics.
+  readers:
+    - id: reader-01
+      host: localhost
+      port: 5084        # puerto IANA de LLRP
+      virtual: true
+      antennas: 4
+      report-period-ms: 500
+      initial-tags: 20
+    - id: reader-02
+      port: 5085
+      antennas: 2
+      report-period-ms: 750
+      scenario: entrada-muelle
+
+  # Semilla + línea temporal = misma ejecución, mismos informes. `atMs` se convierte a tick.
+  scenarios:
+    entrada-muelle:
+      seed: 42
+      timeline:
+        - atMs: 2000
+          addCount: 5
+        - atMs: 6000
+          add: ["sgtin:1.8400000.008595.12"]
+        - atMs: 12000
+          remove: ["sgtin:1.8400000.008595.12"]
+    vacio:
+      seed: 7

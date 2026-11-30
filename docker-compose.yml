@@ -1,0 +1,102 @@
+# Laboratorio RFID ↔ MQTT. Red propia, límites por servicio y solo los puertos que usa un humano.
+# Perfiles: container (app dentro de Docker), observability (Telegraf + TimescaleDB + Grafana),
+#           secure (ver docker-compose.secure.yml).
+name: rfid-lab
+
+networks:
+  rfid-lab:
+    name: rfid-lab
+    driver: bridge
+
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    ports: ["1883:1883", "9001:9001"]
+    volumes: ["./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro"]
+    networks: [rfid-lab]
+    healthcheck:
+      test: ["CMD-SHELL", "mosquitto_sub -t '$$SYS/broker/uptime' -C 1 -W 2 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging: &logs
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+    deploy: &small
+      resources:
+        limits: {cpus: "0.5", memory: 256M}
+
+  # La app corre en el host por defecto (mvn spring-boot:run): es el bucle de trabajo.
+  app:
+    profiles: ["container"]
+    build: .
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+    environment:
+      LAB_MQTT_URL: tcp://mosquitto:1883
+    ports: ["8080:8080", "5084:5084", "5085:5085"]
+    networks: [rfid-lab]
+    logging: *logs
+    deploy:
+      resources:
+        limits: {cpus: "2", memory: 1G}
+
+  telegraf:
+    profiles: ["observability"]
+    image: telegraf:1.40.4
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+      timescaledb:
+        condition: service_healthy
+    volumes: ["./observability/telegraf.conf:/etc/telegraf/telegraf.conf:ro"]
+    networks: [rfid-lab]
+    logging: *logs
+    deploy: *small
+
+  timescaledb:
+    profiles: ["observability"]
+    image: timescale/timescaledb:2.31.2-pg18
+    environment:
+      POSTGRES_USER: lab
+      POSTGRES_PASSWORD: lab
+      POSTGRES_DB: lab
+    volumes:
+      - ./observability/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - tsdb-data:/var/lib/postgresql
+    networks: [rfid-lab] # sin puerto publicado: se entra por red o con docker compose exec
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lab -d lab"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging: *logs
+    deploy:
+      resources:
+        limits: {cpus: "1", memory: 512M}
+
+  grafana:
+    profiles: ["observability"]
+    image: grafana/grafana:13.2.7
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: lab
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["3000:3000"]
+    networks: [rfid-lab]
+    logging: *logs
+    deploy:
+      resources:
+        # 512 MB mata a Grafana 13 a mitad de carga (OOM, exit 137) y los paneles quedan vacios
+        limits: {cpus: "1", memory: 1G}
+
+volumes:
+  tsdb-data:

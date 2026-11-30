@@ -1,0 +1,17 @@
+# ACL para mosquitto 2.x: user <nombre> seguido de topic read/write <patrón>
+# bridge: escribe lecturas/estado/respuestas (rfid/#), lee comandos (rfid/+/cmd) y sim (rfid/+/sim)
+user bridge
+topic read rfid/+/cmd
+topic read rfid/+/sim
+topic write rfid/#
+
+# panel: lee todo rfid/#, escribe comandos y sim
+user panel
+topic read rfid/#
+topic write rfid/+/cmd
+topic write rfid/+/sim
+
+# observer: solo lectura de rfid/# y $SYS/#
+user observer
+topic read rfid/#
+topic read $SYS/#

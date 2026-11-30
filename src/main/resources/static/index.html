@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RFID ↔ MQTT · Laboratorio</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<header class="masthead">
+  <div class="brand">
+    <span class="brand-mark">RFID <span class="brand-arrow">↔</span> MQTT</span>
+    <span class="brand-sub">Laboratorio docente</span>
+  </div>
+  <div class="masthead-actions">
+    <details class="conn">
+      <summary>Conexión</summary>
+      <div class="conn-body">
+        <label class="field"><span>Broker (WebSocket)</span><input id="url" title="Broker por WebSocket (ws:// o wss://)" spellcheck="false"></label>
+        <div class="conn-grid">
+          <label class="field"><span>Usuario</span><input id="user" placeholder="usuario" autocomplete="username"></label>
+          <label class="field"><span>Contraseña</span><input id="pass" type="password" placeholder="contraseña" autocomplete="current-password"></label>
+        </div>
+        <label class="check"><input type="checkbox" id="persist"><span>Sesión persistente<span class="help" tabindex="0" role="note" aria-label="Qué es una sesión persistente" data-tip="cleanStart=false con 5 min de expiración: un comando QoS 1 publicado mientras no hay nadie se ejecuta al volver.">?</span></span></label>
+      </div>
+    </details>
+    <button id="connect" class="btn" type="button">Conectar</button>
+  </div>
+</header>
+
+<div class="status" aria-live="polite">
+  <div class="status-cell">
+    <label class="key" for="reader">Lector</label>
+    <select id="reader" title="Lector al que se mandan los botones"><option value="">(ningún lector)</option></select>
+  </div>
+  <div class="status-cell">
+    <span class="key">Estado</span>
+    <span class="badge" id="badge-state" title="Estado del lector seleccionado">-</span>
+  </div>
+  <div class="status-cell">
+    <span class="badge" id="badge-llrp">LLRP ?</span>
+  </div>
+  <div class="status-cell status-bus">
+    <span class="badge" id="badge-mqtt">MQTT desconectado</span>
+  </div>
+</div>
+
+<main>
+  <section class="panel controls" aria-labelledby="h-controls">
+    <div class="panel-head">
+      <span class="idx">01</span>
+      <h2 id="h-controls">Mandos</h2>
+    </div>
+    <div class="panel-body">
+      <div class="cmd-block">
+        <div class="actions">
+          <button class="btn btn-primary btn-xl" data-cmd="start" type="button" title="START_ROSPEC: el lector empieza a informar lecturas" disabled><span class="glyph" aria-hidden="true">▶</span> Inventario</button>
+          <button class="btn" data-cmd="stop" type="button" title="STOP_ROSPEC: deja de informar lecturas" disabled><span class="glyph" aria-hidden="true">■</span> Parar</button>
+        </div>
+        <div class="kpis">
+          <div class="kpi" aria-live="polite" title="EPC distintos vistos desde que conectaste"><b id="kUnique">0</b><span>EPC únicos</span></div>
+          <div class="kpi" title="Media de lecturas en los últimos 5 segundos"><b id="kRate">0</b><span>lecturas/s</span></div>
+          <div class="kpi" title="Tags que el lector dice tener en el campo (topic field, retenido)"><b id="kField">-</b><span>tags en campo</span></div>
+        </div>
+      </div>
+
+      <div class="group">
+        <h3 class="group-title">Campo RF <span class="tag">simulado</span><span class="help" tabindex="0" role="note" aria-label="Qué es el campo RF" data-tip="El mundo físico simulado: las etiquetas que hay delante de las antenas. Meter, sacar o vaciar tags cambia lo que el lector ve.">?</span></h3>
+        <div class="grid3">
+          <button class="btn" data-sim="addTags" data-count="10" type="button" disabled>+10 tags</button>
+          <button class="btn" data-sim="removeTags" data-count="5" type="button" disabled>−5 tags</button>
+          <button class="btn" data-sim="clear" type="button" disabled>Vaciar</button>
+        </div>
+        <div class="inline">
+          <label class="field"><span>Escenario</span><input id="scenario" list="scenarios" placeholder="entrada-muelle" spellcheck="false"></label>
+          <datalist id="scenarios"><option value="entrada-muelle"></option><option value="vacio"></option></datalist>
+          <button id="playScenario" class="btn" type="button" disabled>Cargar</button>
+        </div>
+      </div>
+
+      <div class="group">
+        <h3 class="group-title">Ajustes RF<span class="help" tabindex="0" role="note" aria-label="Qué son los ajustes RF" data-tip="Cómo lee el lector ese campo: potencia de emisión, qué antena escucha y qué EPC acepta (filtro Select). Menos potencia alcanza menos distancia.">?</span></h3>
+        <div class="grid-rf">
+          <label class="field"><span>Potencia (dBm)</span><input id="power" value="27" inputmode="numeric" title="Potencia de emisión, 5..33 dBm. Menos potencia = menos tags y RSSI más bajo"></label>
+          <label class="field"><span>Antena</span><input id="antennaSel" value="0" inputmode="numeric" title="0 = todas las antenas; 1..N una sola"></label>
+          <button id="setPower" class="btn" type="button" disabled>Aplicar</button>
+        </div>
+        <div class="inline">
+          <label class="field"><span>Filtro EPC</span><input id="epcFilter" placeholder="prefijo (Select)" title="Select: el lector ignora los EPC que no empiecen por este prefijo" spellcheck="false"></label>
+          <button id="setFilter" class="btn" type="button" disabled>Filtrar</button>
+        </div>
+        <p class="hintline">Antena 0 = todas · filtro por prefijo EPC.</p>
+      </div>
+
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-tags">
+    <div class="panel-head">
+      <span class="idx">02</span>
+      <h2 id="h-tags">Lecturas</h2>
+      <small id="tagCount"></small>
+      <button id="resetTags" class="btn btn-quiet btn-tiny" type="button">Limpiar</button>
+    </div>
+    <div id="tagsWrap">
+      <table>
+        <caption class="sr-only">Tags leídos, con su SGTIN-96 y la última lectura</caption>
+        <thead>
+          <tr>
+            <th scope="col">EPC / SGTIN-96</th>
+            <th scope="col">Ant</th>
+            <th scope="col">RSSI</th>
+            <th scope="col">Veces</th>
+            <th scope="col">Última</th>
+          </tr>
+        </thead>
+        <tbody id="rows">
+          <tr class="empty"><td colspan="5">Aún no hay lecturas. Pulsa Inventario o carga un escenario.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel bus" aria-labelledby="h-bus">
+    <div class="panel-head">
+      <span class="idx">03</span>
+      <h2 id="h-bus">Bus MQTT</h2><span class="help" tabindex="0" role="note" aria-label="Qué muestra el bus" data-tip="El bus en crudo, como lo vería mosquitto_sub. Llega lo que cubre la suscripción (+ un nivel, # todo lo que sigue). Pulsa un mensaje para ver sus propiedades MQTT 5.">?</span>
+    </div>
+    <div class="panel-body">
+      <div class="busbar">
+        <label class="field w-root"><span>Raíz</span><input id="root" value="rfid" title="raíz de topics" spellcheck="false"></label>
+        <label class="field"><span>Suscripción</span><input id="filter" value="rfid/#" title="suscripción (usa + y #)" spellcheck="false"></label>
+        <button id="subscribe" class="btn" type="button">Suscribir</button>
+      </div>
+
+      <div class="log-legend" aria-hidden="true">
+        <span><i class="k-reads"></i>lecturas</span>
+        <span><i class="k-status"></i>estado</span>
+        <span><i class="k-cmd"></i>comandos</span>
+        <span><i class="k-config"></i>config</span>
+      </div>
+
+      <div class="logbox">
+        <div id="log"></div>
+        <p class="log-empty">Sin mensajes todavía. Conecta al broker para ver el bus.</p>
+      </div>
+
+      <pre id="detail"></pre>
+      <p class="detail-hint">Pulsa un mensaje del log para verlo entero.</p>
+
+      <details class="advanced">
+        <summary>Modo avanzado · publicar a mano</summary>
+        <div class="pub">
+          <label class="field"><span>Topic</span><input id="pubTopic" placeholder="rfid/reader-01/cmd" spellcheck="false"></label>
+          <label class="field"><span>Payload</span><textarea id="pubPayload" spellcheck="false">{"action":"start","requestId":"manual-1"}</textarea></label>
+          <div class="pub-meta">
+            <label class="field"><span>QoS</span><select id="pubQos"><option>0</option><option selected>1</option><option>2</option></select></label>
+            <label class="field"><span>Expiración (s)</span><input id="pubExpiry" value="5" inputmode="numeric" title="messageExpiryInterval (s)"></label>
+          </div>
+          <label class="field"><span>responseTopic</span><input id="pubResponse" placeholder="rfid/panel/reply" spellcheck="false"></label>
+          <label class="check"><input type="checkbox" id="pubRetain"><span>Retenido</span></label>
+          <button id="publish" class="btn btn-block" type="button">Publicar</button>
+        </div>
+      </details>
+    </div>
+  </section>
+</main>
+
+<script src="vendor/mqtt.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

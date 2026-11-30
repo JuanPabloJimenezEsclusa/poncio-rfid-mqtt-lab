@@ -1,0 +1,15 @@
+# Override seguro para mosquitto: TLS 8883, WS 9001 (claro), WSS 9443
+# Uso: docker compose -f docker-compose.yml -f docker-compose.secure.yml up -d
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    volumes:
+      - ./mosquitto/secure/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto/secure/passwd:/mosquitto/config/passwd:ro
+      - ./mosquitto/secure/acl:/mosquitto/config/acl:ro
+      - ./mosquitto/certs:/mosquitto/certs:ro
+    ports:
+      - "8883:8883"
+      - "9001:9001"
+      - "9443:9443"
+    # deploy: límites heredados del base; solo sobrescribir si cambian

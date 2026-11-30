@@ -1,0 +1,24 @@
+# Grafana datasource provisioning — TimescaleDB (PostgreSQL)
+# uid fijo 'rfid-tsdb' para que los dashboards lo referencien sin __inputs
+#
+# OJO: "database" tiene que ir dentro de jsonData. En el nivel superior Grafana
+# lo guarda pero el cliente del navegador no lo ve y los paneles responden
+# "You do not currently have a default database configured".
+
+apiVersion: 1
+
+datasources:
+  - name: TimescaleDB
+    uid: rfid-tsdb
+    type: postgres
+    access: proxy
+    url: timescaledb:5432
+    user: lab
+    secureJsonData:
+      password: lab
+    jsonData:
+      database: lab
+      sslmode: "disable"
+      timescaledb: true
+      postgresVersion: 1800
+    editable: false
