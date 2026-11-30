@@ -1,0 +1,19 @@
+src/main/resources/static/app.js
+  s_da8fee9a732e94::t_76136babb6dd32 32-35,121-128,342-346
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "43c7b984bd13c07c56f39e2553f6891dd471c9f4",
+  "prompts": {},
+  "sessions": {
+    "s_da8fee9a732e94": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_dd21c4612ffe7YLdKah95czX0f",
+        "model": "deepseek/deepseek-v4.1-flash-1017"
+      },
+      "human_author": "Juan Pablo Jimenez <juanpje@ext.inditex.com>"
+    }
+  }
+}
