@@ -1,0 +1,18 @@
+pom.xml
+  h_69a26a9b4aee33 22,40-51
+src/test/java/com/example/rfidmqtt/LlrpWireFormatTest.java
+  h_69a26a9b4aee33 1-61
+src/test/java/com/example/rfidmqtt/MqttContractTest.java
+  h_69a26a9b4aee33 1-169
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "d86f3cea4b866e2df0ab4128daf5ab8550c43738",
+  "prompts": {},
+  "humans": {
+    "h_69a26a9b4aee33": {
+      "author": "Juan Pablo Jimenez <juanpje@ext.inditex.com>"
+    }
+  }
+}
