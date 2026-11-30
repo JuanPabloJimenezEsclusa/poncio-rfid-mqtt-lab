@@ -1,0 +1,18 @@
+docker-compose.yml
+  h_69a26a9b4aee33 27,56,101
+grafana/provisioning/dashboards/dashboards.yml
+  h_69a26a9b4aee33 15
+src/main/java/com/example/rfidmqtt/bridge/MqttGateway.java
+  h_69a26a9b4aee33 50,85,154,200-201,225-226,228,245,247,311,348,351,373
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "532be47b13665ace4c908bb2a43e66d5ebec865a",
+  "prompts": {},
+  "humans": {
+    "h_69a26a9b4aee33": {
+      "author": "Juan Pablo Jimenez <juanpje@ext.inditex.com>"
+    }
+  }
+}
