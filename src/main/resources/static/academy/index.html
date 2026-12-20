@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Academia interactiva RFID ↔ MQTT: aprende EPC SGTIN-96, LLRP y MQTT 5 con Java como lenguaje vinculante.">
+<title>Academia RFID ↔ MQTT · poncio-rfid-mqtt-lab</title>
+<link rel="stylesheet" href="academy.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231a56db'/%3E%3Cpath d='M8 11h16M8 16h10M8 21h6' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3Ccircle cx='23' cy='21' r='2.6' fill='%239ec5ff'/%3E%3C/svg%3E">
+</head>
+<body>
+
+<a class="skip-link" href="#contenido">Saltar al contenido</a>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="#home" aria-label="Academia RFID MQTT, ir al inicio">
+      <span class="brand-mark">RFID <span class="arrow">↔</span> MQTT</span>
+      <span class="brand-sub">Academia interactiva</span>
+    </a>
+    <nav class="tabs" aria-label="Lecciones de la academia">
+      <button type="button" class="tab" data-tab="home" aria-selected="true">Inicio</button>
+      <button type="button" class="tab" data-tab="epc">EPC</button>
+      <button type="button" class="tab" data-tab="llrp">LLRP</button>
+      <button type="button" class="tab" data-tab="rospec">ROSpec</button>
+      <button type="button" class="tab" data-tab="mqtt">MQTT</button>
+      <button type="button" class="tab" data-tab="java">Java</button>
+      <button type="button" class="tab" data-tab="challenges">Retos</button>
+    </nav>
+    <div class="topbar-links">
+      <a class="ghost-link" href="../" data-panel-link>Panel local</a>
+      <a class="ghost-link" href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab" data-repo-link target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </div>
+</header>
+
+<main id="contenido" class="page">
+
+  <!-- ===================== INICIO ===================== -->
+  <section class="view" id="view-home" data-view="home" aria-labelledby="h-home">
+    <div class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">Laboratorio docente · Java · RFID · MQTT 5</p>
+        <h1 id="h-home">De la etiqueta al broker,<br><span>con Java en el centro.</span></h1>
+        <p class="lead">Un lector RFID emulado que habla LLRP de verdad, un puente que convierte
+          lecturas en MQTT y un panel que es un cliente más. Aquí puedes tocar cada pieza:
+          codificar un EPC, leer una trama LLRP y simular el bus MQTT sin instalar nada.</p>
+        <div class="hero-actions">
+          <button type="button" class="btn btn-primary btn-lg" data-goto="epc">Empezar por el EPC →</button>
+          <a class="btn btn-lg" href="../" data-panel-link>Abrir laboratorio en local</a>
+        </div>
+        <ul class="hero-points">
+          <li>Sin build ni dependencias: funciona en cualquier navegador.</li>
+          <li>Cada concepto apunta a la clase Java que lo implementa.</li>
+          <li>Diseñado para clase, taller o autoaprendizaje.</li>
+        </ul>
+      </div>
+      <div class="hero-diagram" aria-label="Recorrido de una lectura RFID hasta MQTT">
+        <div class="flow-node"><span class="flow-num">01</span><b>Etiqueta</b><small>EPC 96 bits<br>SGTIN-96</small></div>
+        <div class="flow-arrow" aria-hidden="true">→</div>
+        <div class="flow-node"><span class="flow-num">02</span><b>Lector LLRP</b><small>TCP 5084<br>RO_ACCESS_REPORT</small></div>
+        <div class="flow-arrow" aria-hidden="true">→</div>
+        <div class="flow-node accent"><span class="flow-num">03</span><b>Bridge Java</b><small>LlrpClient →<br>MqttGateway</small></div>
+        <div class="flow-arrow" aria-hidden="true">→</div>
+        <div class="flow-node"><span class="flow-num">04</span><b>Broker MQTT</b><small>topics, QoS<br>retained, LWT</small></div>
+        <div class="flow-arrow" aria-hidden="true">→</div>
+        <div class="flow-node"><span class="flow-num">05</span><b>Panel</b><small>cliente MQTT<br>por WebSocket</small></div>
+      </div>
+    </div>
+
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">Ruta de aprendizaje</p>
+        <h2>Siete paradas, una misma lectura</h2>
+      </div>
+      <p class="section-note">Puedes hacerlas en orden o saltar directo a lo que necesites. Los conceptos
+        se apoyan entre sí: el EPC explica qué viaja, LLRP cómo viaja, MQTT a quién se entrega y Java quién lo une.</p>
+    </div>
+
+    <div class="cards">
+      <button type="button" class="card link-card" data-goto="epc">
+        <span class="card-tag">Lección 01</span>
+        <h3>EPC y SGTIN-96</h3>
+        <p>Qué son los 96 bits, cómo se reparte el prefijo de empresa y por qué un EPC se convierte en una URI GS1.</p>
+        <span class="card-go">Abrir lección →</span>
+      </button>
+      <button type="button" class="card link-card" data-goto="llrp">
+        <span class="card-tag">Lección 02</span>
+        <h3>LLRP en el cable</h3>
+        <p>Anatomía de una trama binaria: cabecera de 10 bytes, parámetros TLV/TV y la máquina de estados de una ROSpec.</p>
+        <span class="card-go">Abrir lección →</span>
+      </button>
+      <button type="button" class="card link-card" data-goto="rospec">
+        <span class="card-tag">Lección 03</span>
+        <h3>ROSpec paso a paso</h3>
+        <p>Su esquema TLV, las cuatro transiciones legales del ciclo de vida y un constructor de ADD_ROSPEC con bytes reales.</p>
+        <span class="card-go">Abrir laboratorio ROSpec →</span>
+      </button>
+      <button type="button" class="card link-card" data-goto="mqtt">
+        <span class="card-tag">Lección 04</span>
+        <h3>MQTT 5 en acción</h3>
+        <p>Topics, wildcards, QoS, retained, LWT, sesión persistente y petición/respuesta con correlationData.</p>
+        <span class="card-go">Abrir lección →</span>
+      </button>
+      <button type="button" class="card link-card" data-goto="java">
+        <span class="card-tag">Lección 05</span>
+        <h3>Java como puente</h3>
+        <p>Qué hace cada paquete y cada clase del repositorio, con los métodos clave y su responsabilidad.</p>
+        <span class="card-go">Abrir lección →</span>
+      </button>
+      <button type="button" class="card link-card" data-goto="challenges">
+        <span class="card-tag">Lección 06</span>
+        <h3>Retos y autoevaluación</h3>
+        <p>Preguntas y ejercicios para comprobar que entiendes el protocolo, no solo que has leído la teoría.</p>
+        <span class="card-go">Abrir retos →</span>
+      </button>
+      <a class="card link-card" href="../" data-panel-link>
+        <span class="card-tag">Práctica</span>
+        <h3>Laboratorio en vivo</h3>
+        <p>Arranca la app con Docker Compose + Maven (o despliégala en la nube) y conecta el panel al broker.</p>
+        <span class="card-go">Ir al panel →</span>
+      </a>
+    </div>
+
+    <div class="callout callout-blue">
+      <strong>Cómo funciona este proyecto.</strong> El lector emulado y el bridge son Java/Spring Boot.
+      El panel no tiene API: habla MQTT por WebSocket igual que <code>mosquitto_sub</code>. En esta
+      academia, los simuladores son JavaScript para que puedas experimentar sin servidor, pero cada
+      algoritmo reproduce el comportamiento de su clase Java correspondiente (enlazada en cada lección).
+    </div>
+  </section>
+
+  <!-- ===================== EPC ===================== -->
+  <section class="view" id="view-epc" data-view="epc" aria-labelledby="h-epc" hidden>
+    <div class="lesson-head">
+      <p class="eyebrow">Lección 01 · RFID</p>
+      <h1 id="h-epc">EPC y SGTIN-96</h1>
+      <p class="lead">Un EPC son 96 bits que identifican una unidad concreta. SGTIN-96 los organiza
+        según GS1: cabecera, filtro, partición, prefijo de empresa, referencia de artículo y serial.</p>
+    </div>
+
+    <div class="callout callout-blue">
+      <strong>La idea en una frase:</strong> el lector RFID no lee texto ni bases de datos, lee bits.
+      El EPC es la identidad; SGTIN-96 es un formato (EPC Tag Data Standard) para empaquetar un GTIN
+      y un número de serie en esos 96 bits. La URI GS1 es simplemente una forma legible de enseñarlo.
+    </div>
+
+    <div class="kit">
+      <h2 class="kit-title">Laboratorio · desglosar un EPC <span class="badge">Java: Sgtin96.java</span></h2>
+      <div class="row">
+        <label class="field">
+          <span>EPC hexadecimal (24 dígitos = 96 bits)</span>
+          <input id="epcHex" value="3074257BF7194E4000001A85" maxlength="24" spellcheck="false" autocomplete="off">
+        </label>
+        <button class="btn btn-primary" id="epcDecode" type="button">Desglosar</button>
+        <button class="btn" id="epcExample" type="button">Ejemplo GS1</button>
+        <button class="btn btn-quiet" id="epcNotSgtin" type="button">Probar EPC no SGTIN</button>
+      </div>
+      <div id="epcResult" class="result-box" aria-live="polite"></div>
+    </div>
+
+    <div class="grid2">
+      <div class="kit">
+        <h2 class="kit-title">Construir un SGTIN-96</h2>
+        <p class="muted compact">Elige una partición: decide cuántos bits van al prefijo de empresa (y cuántos dígitos tiene) y cuántos quedan para la referencia de artículo.</p>
+        <div class="grid3">
+          <label class="field"><span>Filter (0..7)</span><input id="epcFilter" type="number" min="0" max="7" value="3"></label>
+          <label class="field"><span>Partition</span>
+            <select id="epcPartition">
+              <option value="0">0 · 12 dígitos</option>
+              <option value="1">1 · 11 dígitos</option>
+              <option value="2">2 · 10 dígitos</option>
+              <option value="3">3 · 9 dígitos</option>
+              <option value="4">4 · 8 dígitos</option>
+              <option value="5" selected>5 · 7 dígitos</option>
+              <option value="6">6 · 6 dígitos</option>
+            </select>
+          </label>
+          <label class="field"><span>Serial (38 bits)</span><input id="epcSerial" type="number" min="0" value="6789"></label>
+        </div>
+        <div class="grid2">
+          <label class="field"><span>Company prefix</span><input id="epcCompany" type="number" min="0" value="614141"></label>
+          <label class="field"><span>Item reference</span><input id="epcItem" type="number" min="0" value="812345"></label>
+        </div>
+        <div class="row">
+          <button class="btn btn-primary" id="epcEncode" type="button">Generar EPC</button>
+          <span id="epcEncodeHint" class="muted small"></span>
+        </div>
+        <div id="epcEncodeResult" class="result-box" aria-live="polite"></div>
+      </div>
+
+      <div class="kit">
+        <h2 class="kit-title">Mapa de conceptos</h2>
+        <div class="fact-list">
+          <div><b>Header · 8 bits</b><span>0x30 fijo para SGTIN-96. Si no es 0x30, el EPC sigue siendo válido pero usa otro esquema.</span></div>
+          <div><b>Filter · 3 bits</b><span>Filtro logístico: por ejemplo 0 = unidad individual, 1 = caja, etc.</span></div>
+          <div><b>Partition · 3 bits</b><span>Reparte los 44 bits centrales entre prefijo de empresa y referencia de artículo.</span></div>
+          <div><b>Company prefix + Item reference · 44 bits</b><span>Juntos forman el GTIN (prefijo GS1 + referencia del producto).</span></div>
+          <div><b>Serial · 38 bits</b><span>Identifica una unidad concreta; hasta 274 877 906 943 valores.</span></div>
+        </div>
+        <p class="source-link">Implementación Java:
+          <a href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab/blob/develop/src/main/java/dev/jpje/rfidmqtt/epc/Sgtin96.java" target="_blank" rel="noopener">Sgtin96.java</a>
+          · API de la app: <code>GET /api/education/epc/{hex}</code>
+        </p>
+      </div>
+    </div>
+
+    <div class="kit">
+      <h2 class="kit-title">En el código Java</h2>
+      <pre><code>public record Sgtin96(int filter, int partition, long companyPrefix,
+                      long itemReference, long serial) {
+  // HEADER=0x30 | filter(3) | partition(3) | company + item(44) | serial(38)
+  public String toHex() { /* 96 bits → 24 hex */ }
+  public static Sgtin96 fromHex(String hex) { /* valida cabecera y partition */ }
+  public String tagUri() {
+    return "urn:epc:tag:sgtin-96:%d.%s.%s.%d".formatted(/* ... */);
+  }
+}</code></pre>
+      <p class="muted compact">En el bridge, <code>MqttGateway.toJson()</code> llama a <code>Sgtin96.fromHex(epc).tagUri()</code>
+        y añade <code>uri</code> al JSON de cada lectura. Si el EPC no es SGTIN-96, publica <code>"uri": null</code> sin romper el lote.</p>
+    </div>
+  </section>
+
+  <!-- ===================== LLRP ===================== -->
+  <section class="view" id="view-llrp" data-view="llrp" aria-labelledby="h-llrp" hidden>
+    <div class="lesson-head">
+      <p class="eyebrow">Lección 02 · LLRP 1.0.1</p>
+      <h1 id="h-llrp">LLRP en el cable</h1>
+      <p class="lead">LLRP es el protocolo binario entre el lector y el host. Aquí puedes abrir
+        tramas reales byte a byte y ver por qué cabecera, TLV y TV importan.</p>
+    </div>
+
+    <div class="callout callout-blue">
+      <strong>El lector es el servidor.</strong> En LLRP el lector escucha en TCP (puerto IANA 5084) y espera
+      al host. El host envía <code>ADD_ROSPEC</code>, <code>ENABLE_ROSPEC</code> y <code>START_ROSPEC</code>;
+      el lector responde y empieza a mandar <code>RO_ACCESS_REPORT</code>. Cada mensaje tiene una cabecera
+      de 10 bytes y un cuerpo hecho de parámetros <strong>TLV</strong> (tipo + longitud + valor) o
+      <strong>TV</strong> (tipo + valor de longitud fija).
+    </div>
+
+    <div class="kit">
+      <h2 class="kit-title">Laboratorio · abrir una trama real <span class="badge">Java: Llrp.java · LlrpMessages.java</span></h2>
+      <div class="row">
+        <button class="btn btn-sm" type="button" data-llrp-sample="start">START_ROSPEC</button>
+        <button class="btn btn-sm" type="button" data-llrp-sample="report">RO_ACCESS_REPORT</button>
+        <button class="btn btn-sm" type="button" data-llrp-sample="add">ADD_ROSPEC</button>
+        <button class="btn btn-sm btn-quiet" type="button" id="llrpClear">Vaciar y probar error</button>
+      </div>
+      <label class="field">
+        <span>Trama LLRP en hexadecimal (puedes pegar cualquier mensaje)</span>
+        <textarea id="llrpHex" spellcheck="false" rows="3">04160000000E0000002A00000001</textarea>
+      </label>
+      <div class="row">
+        <button class="btn btn-primary" id="llrpAnalyze" type="button">Analizar trama</button>
+        <span class="muted small">Cabecera: 20 hex = 10 bytes. Versión 1 = 0x0416 para START_ROSPEC.</span>
+      </div>
+      <div id="llrpResult" class="result-box" aria-live="polite"></div>
+    </div>
+
+    <div class="grid2">
+      <div class="kit">
+        <h2 class="kit-title">Construir un START_ROSPEC</h2>
+        <p class="muted compact">La cabecera tiene 16 bits de versión+tipo, 32 bits de longitud, 32 bits de
+          Message ID y el cuerpo con el ROSpecID (32 bits). Juega con los campos y compara con el hexadecimal.</p>
+        <div class="grid2">
+          <label class="field"><span>Message ID</span><input id="llrpBuildId" type="number" min="0" value="42"></label>
+          <label class="field"><span>ROSpecID</span><input id="llrpBuildRoSpec" type="number" min="0" value="1"></label>
+        </div>
+        <div class="row">
+          <button class="btn btn-primary" id="llrpBuild" type="button">Generar</button>
+          <span class="muted small">Longitud total esperada: 14 bytes = 0x0E</span>
+        </div>
+        <div id="llrpBuilt" class="result-box" aria-live="polite"></div>
+      </div>
+
+      <div class="kit">
+        <h2 class="kit-title">Tabla mental de LLRP</h2>
+        <div class="table-wrap">
+          <table class="data">
+            <thead><tr><th>Tipo</th><th>Mensaje</th><th>Quién lo envía</th></tr></thead>
+            <tbody>
+              <tr><td><code>20–25</code></td><td><code>ADD / DELETE / START / STOP / ENABLE / DISABLE_ROSPEC</code></td><td>host → lector</td></tr>
+              <tr><td><code>30–35</code></td><td>respuestas <code>*_ROSPEC_RESPONSE</code></td><td>lector → host</td></tr>
+              <tr><td><code>61</code></td><td><code>RO_ACCESS_REPORT</code> (lote de tags)</td><td>lector → host</td></tr>
+              <tr><td><code>62 / 72</code></td><td><code>KEEPALIVE / KEEPALIVE_ACK</code></td><td>ambos</td></tr>
+              <tr><td><code>63</code></td><td><code>READER_EVENT_NOTIFICATION</code></td><td>lector → host</td></tr>
+              <tr><td><code>14 / 4</code></td><td><code>CLOSE_CONNECTION / _RESPONSE</code></td><td>host ↔ lector</td></tr>
+              <tr><td><code>100</code></td><td><code>ERROR_MESSAGE</code></td><td>ambos</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="source-link">Implementación:
+          <a href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab/blob/develop/src/main/java/dev/jpje/rfidmqtt/llrp/Llrp.java" target="_blank" rel="noopener">Llrp.java</a>
+          · <a href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab/blob/develop/src/main/java/dev/jpje/rfidmqtt/llrp/LlrpMessages.java" target="_blank" rel="noopener">LlrpMessages.java</a>
+          · API: <code>GET /api/education/llrp/{hex}</code></p>
+      </div>
+    </div>
+
+    <div class="kit">
+      <h2 class="kit-title">La máquina de estados de una ROSpec</h2>
+      <div class="state-flow" aria-label="Estados legales de una ROSpec">
+        <span class="state-pill">DISABLED</span><span class="state-arrow">— ENABLE →</span>
+        <span class="state-pill">INACTIVE</span><span class="state-arrow">— START →</span>
+        <span class="state-pill">ACTIVE</span><span class="state-arrow">— STOP →</span>
+        <span class="state-pill">INACTIVE</span><span class="state-arrow">— DISABLE →</span>
+        <span class="state-pill">DISABLED</span>
+      </div>
+      <p class="muted compact">Esas cuatro transiciones son legales: <code>ENABLE</code> desde DISABLED,
+        <code>START</code> y <code>DISABLE</code> desde INACTIVE y <code>STOP</code> desde ACTIVE. Cualquier otra
+        combinación devuelve <code>M_FieldError</code>. El lector emulado lo comprueba en
+        <code>VirtualLlrpReader.transition()</code> usando <code>RoSpecStateMachine</code>; tienes el simulador
+        completo en la pestaña <button type="button" class="inline-link" data-goto="rospec">ROSpec</button>.</p>
+    </div>
+  </section>
+
+  <!-- ===================== ROSPEC ===================== -->
+  <section class="view" id="view-rospec" data-view="rospec" aria-labelledby="h-rospec" hidden>
+    <div class="lesson-head">
+      <p class="eyebrow">Lección 03 · LLRP 1.0.1</p>
+      <h1 id="h-rospec">ROSpec: esquema, estados y uso</h1>
+      <p class="lead">La ROSpec (<em>Reader Operation Spec</em>) es la receta completa que el host instala en el
+        lector: cuándo empieza y termina, qué antenas escuchan, con qué parámetros de inventario y qué
+        campos viajan en cada informe. Aquí puedes ver su esquema, recorrer su ciclo de vida y construir la
+        trama <code>ADD_ROSPEC</code> resultante.</p>
+    </div>
+
+    <div class="callout callout-blue">
+      <strong>La ROSpec no inventaría por sí sola.</strong> Se añade con <code>ADD_ROSPEC</code> (nace
+      <code>DISABLED</code>), se habilita con <code>ENABLE_ROSPEC</code> (<code>INACTIVE</code>), arranca con
+      <code>START_ROSPEC</code> (<code>ACTIVE</code>) y se para con <code>STOP_ROSPEC</code> (<code>INACTIVE</code>).
+      Desde <code>INACTIVE</code> se puede volver a <code>DISABLED</code> con <code>DISABLE_ROSPEC</code>.
+      Cada comando es legal desde un único estado; el resto devuelve <code>M_FieldError</code> (101).
+    </div>
+
+    <div class="kit">
+      <h2 class="kit-title">Simulador del ciclo de vida <span class="badge">Java: RoSpecStateMachine.java</span></h2>
+      <div class="rospec-id-row">
+        <label class="field"><span>ROSpecID activo</span><input id="rospecId" type="number" min="1" max="4294967295" value="1"></label>
+        <button class="btn btn-sm" id="rospecReset" type="button">Volver a sin ROSpec</button>
+      </div>
+      <div class="state-flow" id="rospecStates" aria-label="Estados de la ROSpec"></div>
+      <div class="row">
+        <button class="btn btn-sm" type="button" data-rospec-cmd="ADD_ROSPEC">ADD_ROSPEC</button>
+        <button class="btn btn-sm" type="button" data-rospec-cmd="ENABLE_ROSPEC">ENABLE_ROSPEC</button>
+        <button class="btn btn-sm" type="button" data-rospec-cmd="START_ROSPEC">START_ROSPEC</button>
+        <button class="btn btn-sm" type="button" data-rospec-cmd="STOP_ROSPEC">STOP_ROSPEC</button>
+        <button class="btn btn-sm" type="button" data-rospec-cmd="DISABLE_ROSPEC">DISABLE_ROSPEC</button>
+        <button class="btn btn-sm btn-quiet" type="button" data-rospec-cmd="DELETE_ROSPEC">DELETE_ROSPEC</button>
+      </div>
+      <div id="rospecLog" class="broker-log" aria-live="polite"></div>
+    </div>
+
+    <div class="grid2">
+      <div class="kit">
+        <h2 class="kit-title">Constructor de ADD_ROSPEC</h2>
+        <p class="muted compact">Cambia el ROSpecID y observa cómo se recalcula la longitud de la cabecera LLRP,
+          del TLV <code>ROSpec</code> (177) y de sus parámetros internos. La estructura es la que usa
+          <code>LlrpMessages.addRoSpecBody()</code>.</p>
+        <label class="field"><span>ROSpecID</span><input id="rospecBuildId" type="number" min="1" max="4294967295" value="1"></label>
+        <div class="row">
+          <button class="btn btn-primary" id="rospecBuild" type="button">Generar ADD_ROSPEC</button>
+          <button class="btn" id="rospecAnalyze" type="button">Abrir en el analizador LLRP</button>
+        </div>
+        <div id="rospecBuilt" class="result-box" aria-live="polite"></div>
+      </div>
+
+      <div class="kit">
+        <h2 class="kit-title">Secuencia completa de uso <span class="badge" id="rospecPlanStatus">modo estático</span></h2>
+        <div class="table-wrap">
+          <table class="data" id="rospecPlan"></table>
+        </div>
+        <p class="source-link">Implementación Java:
+          <a href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab/blob/develop/src/main/java/dev/jpje/rfidmqtt/llrp/LlrpMessages.java" target="_blank" rel="noopener">LlrpMessages.java</a>
+          · <a href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab/blob/develop/src/main/java/dev/jpje/rfidmqtt/llrp/RoSpecStateMachine.java" target="_blank" rel="noopener">RoSpecStateMachine.java</a>
+          · API: <code>GET /api/education/llrp/rospec?roSpecId=1</code></p>
+      </div>
+    </div>
+
+    <div class="kit">
+      <h2 class="kit-title">Esquema de la ROSpec y del informe <span class="badge">API: /api/education/llrp/schema</span></h2>
+      <div class="grid2">
+        <div id="rospecSchema"></div>
+        <div>
+          <div id="rospecMessages"></div>
+          <div id="rospecTv" class="table-wrap"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="kit">
+      <h2 class="kit-title">Cómo se usa en este laboratorio</h2>
+      <div class="grid2">
+        <div class="fact-list">
+          <div><b>Al conectar</b><span><code>LlrpClient.setupRoSpec()</code> manda <code>DELETE_ROSPEC(0)</code>,
+            <code>ADD_ROSPEC(1)</code> y <code>ENABLE_ROSPEC(1)</code>. El lector queda <code>CONNECTED</code> con una
+            ROSpec <code>INACTIVE</code>.</span></div>
+          <div><b>Al empezar</b><span><code>START_ROSPEC(1)</code> lleva la ROSpec a <code>ACTIVE</code>; a partir de
+            ahí el lector emite un <code>RO_ACCESS_REPORT</code> cada <code>reportPeriodMs</code> mientras haya tags.</span></div>
+          <div><b>Al parar</b><span><code>STOP_ROSPEC(1)</code> vuelve a <code>INACTIVE</code>. El panel también envía
+            <code>enable</code>/<code>disable</code> por MQTT para practicar las otras dos transiciones.</span></div>
+          <div><b>Si el orden falla</b><span>El lector responde con <code>LLRPStatus</code> 101 y un texto como
+            <em>Illegal START_ROSPEC on ROSpec 1 in state DISABLED</em>; el bridge lo propaga en el reply MQTT.</span></div>
+        </div>
+        <div class="fact-list">
+          <div><b>ROBoundarySpec (178)</b><span>StartTrigger (179) y StopTrigger (182). Con tipo 0 (Null), la ROSpec
+            no se arranca ni se para sola: manda el host con <code>START_ROSPEC</code>/<code>STOP_ROSPEC</code>.</span></div>
+          <div><b>AISpec (183)</b><span>Lista de antenas (aquí un solo <code>AntennaID = 0</code>, todas) y un
+            <code>InventoryParameterSpec (186)</code> con <code>ProtocolID = 1</code> (EPCglobal C1G2).</span></div>
+          <div><b>ROReportSpec (237)</b><span>Disparador del informe (tipo 1 = al llegar a N tags o al final de la AISpec)
+            y un <code>TagReportContentSelector (238)</code> que decide qué TV viajan.</span></div>
+          <div><b>Selector 0x9680</b><span>Activa ROSpecID, AntennaID, PeakRSSI, FirstSeenTimestampUTC y TagSeenCount;
+            el EPC-96 viaja siempre porque identifica el tag.</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== MQTT ===================== -->
+  <section class="view" id="view-mqtt" data-view="mqtt" aria-labelledby="h-mqtt" hidden>
+    <div class="lesson-head">
+      <p class="eyebrow">Lección 04 · MQTT 5</p>
+      <h1 id="h-mqtt">MQTT en acción</h1>
+      <p class="lead">Publica, suscríbete y observa qué hace el broker con QoS, retained, LWT y
+        propiedades MQTT 5. Puedes montar el contrato del laboratorio sin levantar Mosquitto.</p>
+    </div>
+
+    <div class="callout callout-blue">
+      <strong>Broker mental:</strong> los clientes no se hablan entre sí; publican en un <em>topic</em> y el
+      broker entrega copias a quien tenga una suscripción que coincida. <code>+</code> casa un nivel y
+      <code>#</code> casa todos los niveles que siguen. El bridge del laboratorio publica lecturas en
+      <code>rfid/reader-01/reads</code> y recibe órdenes en <code>rfid/reader-01/cmd</code>.
+    </div>
+
+    <div class="kit">
+      <h2 class="kit-title">Simulador de broker MQTT <span class="badge">sin red · didáctico</span></h2>
+      <div class="row">
+        <button class="btn btn-sm btn-primary" id="mqttSeed" type="button">Cargar arranque del laboratorio</button>
+        <button class="btn btn-sm" id="mqttLwt" type="button">Bridge cae sin avisar (LWT)</button>
+        <button class="btn btn-sm btn-quiet" id="mqttReset" type="button">Reiniciar simulador</button>
+      </div>
+      <div class="grid2">
+        <div class="subkit">
+          <h3 class="minor-title">Publicar mensaje</h3>
+          <div class="grid2">
+            <label class="field"><span>Cliente que publica</span>
+              <select id="mqttPublisher"><option>Panel</option><option>Bridge</option><option>Telegraf</option></select>
+            </label>
+            <label class="field"><span>Topic</span><input id="mqttTopic" value="rfid/reader-01/status" spellcheck="false"></label>
+          </div>
+          <label class="field"><span>Payload</span>
+            <textarea id="mqttPayload" rows="3" spellcheck="false">{"readerId":"reader-01","state":"INVENTORY_RUNNING","detail":"start done"}</textarea>
+          </label>
+          <div class="grid3">
+            <label class="field"><span>QoS</span>
+              <select id="mqttQos"><option value="0">0 · a lo que salga</option><option value="1" selected>1 · al menos una vez</option><option value="2">2 · exactamente una</option></select>
+            </label>
+            <label class="field"><span>responseTopic (opcional)</span><input id="mqttResponse" placeholder="rfid/panel/reply" spellcheck="false"></label>
+            <label class="field"><span>correlationData (opcional)</span><input id="mqttCorrelation" placeholder="req-1" spellcheck="false"></label>
+          </div>
+          <div class="row">
+            <label class="check-inline"><input type="checkbox" id="mqttRetain"><span>Retained: el broker guarda este último valor</span></label>
+            <button class="btn btn-primary" id="mqttPublish" type="button">Publicar</button>
+          </div>
+        </div>
+
+        <div class="subkit">
+          <h3 class="minor-title">Suscribir un cliente</h3>
+          <div class="row">
+            <label class="field"><span>Cliente</span><input id="subClient" value="Nuevo panel" spellcheck="false"></label>
+            <label class="field"><span>Filtro de topic</span><input id="subFilter" value="rfid/#" spellcheck="false"></label>
+            <label class="field"><span>QoS</span><select id="subQos"><option value="0">0</option><option value="1" selected>1</option><option value="2">2</option></select></label>
+          </div>
+          <div class="row">
+            <label class="check-inline"><input type="checkbox" id="subNoLocal"><span>noLocal (MQTT 5): no recibir lo que yo publique</span></label>
+            <button class="btn" id="mqttSubscribe" type="button">Suscribir</button>
+          </div>
+          <p class="muted compact">Al suscribirse, el broker entrega inmediatamente los mensajes <strong>retained</strong> que coincidan.</p>
+          <div id="mqttRetained" class="retained-list"></div>
+          <p class="muted compact">Suscripciones activas:</p>
+          <div id="mqttSubs" class="subs-list"></div>
+        </div>
+      </div>
+      <div>
+        <div class="log-tools">
+          <span class="kit-title">Trazas del broker</span>
+          <button class="btn btn-sm btn-quiet" id="mqttClearLog" type="button">Limpiar trazas</button>
+        </div>
+        <div id="mqttLog" class="broker-log" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="kit">
+        <h2 class="kit-title">El contrato del laboratorio</h2>
+        <div class="table-wrap">
+          <table class="data">
+            <thead><tr><th>Topic</th><th>Dirección</th><th>QoS</th><th>Retained</th></tr></thead>
+            <tbody>
+              <tr><td><code>rfid/reader-01/reads</code></td><td>salida</td><td>0</td><td>no</td></tr>
+              <tr><td><code>rfid/reader-01/status</code></td><td>salida</td><td>1</td><td><strong>sí</strong> · LWT OFFLINE</td></tr>
+              <tr><td><code>rfid/reader-01/field</code></td><td>salida</td><td>1</td><td><strong>sí</strong></td></tr>
+              <tr><td><code>rfid/reader-01/config</code></td><td>salida</td><td>1</td><td><strong>sí</strong></td></tr>
+              <tr><td><code>rfid/reader-01/cmd</code></td><td>entrada</td><td>1</td><td>no</td></tr>
+              <tr><td><code>rfid/reader-01/sim</code></td><td>entrada</td><td>1</td><td>no</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="source-link">Implementación:
+          <a href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab/blob/develop/src/main/java/dev/jpje/rfidmqtt/bridge/MqttGateway.java" target="_blank" rel="noopener">MqttGateway.java</a>
+          · topics y contrato en la app: <code>rfid/#</code> con <code>noLocal=true</code></p>
+      </div>
+
+      <div class="kit">
+        <h2 class="kit-title">Tres ideas que confunden</h2>
+        <div class="fact-list">
+          <div><b>QoS 0 / 1 / 2</b><span>0 = a lo que salga; 1 = al menos una vez (puede duplicar); 2 = exactamente una vez (más control). Las lecturas usan QoS 0 a propósito para que se note cuándo el consumidor no sigue el ritmo.</span></div>
+          <div><b>Retained</b><span>El broker guarda el último mensaje de un topic y lo entrega al suscribirse. Ideal para <code>status</code>/<code>field</code>; nunca para <code>reads</code>.</span></div>
+          <div><b>LWT</b><span><em>Last Will and Testament</em>: el cliente registra al conectar qué quiere que el broker publique si desaparece sin avisar. El bridge publica <code>OFFLINE</code> retained en su <code>status</code>.</span></div>
+          <div><b>Sesión persistente</b><span>Con <code>cleanStart=false</code> y <code>sessionExpiryInterval=300</code>, el broker recuerda suscripciones y encola QoS 1 mientras el bridge está caído.</span></div>
+          <div><b>noLocal + responseTopic</b><span>El bridge no se oye a sí mismo (<code>noLocal</code>) y responde en el <code>responseTopic</code> con la misma <code>correlationData</code> (patrón petición/respuesta MQTT 5).</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== JAVA ===================== -->
+  <section class="view" id="view-java" data-view="java" aria-labelledby="h-java" hidden>
+    <div class="lesson-head">
+      <p class="eyebrow">Lección 05 · Arquitectura Java</p>
+      <h1 id="h-java">Java como lenguaje vinculante</h1>
+      <p class="lead">Del byte LLRP al JSON de MQTT pasando por SGTIN-96: este es el mapa de clases
+        que conecta la teoría con el código ejecutable del proyecto.</p>
+    </div>
+
+    <div class="callout callout-blue">
+      <strong>Una sola idea recorre el proyecto:</strong> el lector virtual produce bytes LLRP; el cliente LLRP
+      los convierte en objetos Java (<code>TagRead</code>); el gateway traduce esos objetos a JSON y los publica
+      en MQTT; la configuración y los escenarios permiten repetir el experimento. Cada clase tiene una sola
+      responsabilidad y se puede probar por separado.
+    </div>
+
+    <div class="kit">
+      <h2 class="kit-title">Recorrido guiado por el código</h2>
+      <div class="pipeline" id="javaPipeline" role="tablist" aria-label="Etapas del flujo en Java"></div>
+      <div id="javaStage" class="pipeline-detail" aria-live="polite"></div>
+    </div>
+
+    <div class="grid2">
+      <div class="kit">
+        <h2 class="kit-title">Mapa de paquetes</h2>
+        <div class="table-wrap">
+          <table class="data">
+            <thead><tr><th>Paquete</th><th>Clases</th><th>Responsabilidad</th></tr></thead>
+            <tbody>
+              <tr><td><code>epc</code></td><td><a href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab/blob/develop/src/main/java/dev/jpje/rfidmqtt/epc/Sgtin96.java" target="_blank" rel="noopener"><code>Sgtin96</code></a></td><td>EPC ↔ SGTIN-96 ↔ URI GS1.</td></tr>
+              <tr><td><code>llrp</code></td><td><a href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab/blob/develop/src/main/java/dev/jpje/rfidmqtt/llrp/Llrp.java" target="_blank" rel="noopener"><code>Llrp</code></a>, <a href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab/blob/develop/src/main/java/dev/jpje/rfidmqtt/llrp/LlrpMessages.java" target="_blank" rel="noopener"><code>LlrpMessages</code></a>, <code>TagRead</code></td><td>Cabecera de 10 bytes, parámetros TLV/TV, mensajes de inventario y parseo de informes.</td></tr>
+              <tr><td><code>reader</code></td><td><a href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab/blob/develop/src/main/java/dev/jpje/rfidmqtt/reader/VirtualLlrpReader.java" target="_blank" rel="noopener"><code>VirtualLlrpReader</code></a>, <code>Scenario</code>, <code>VirtualTag</code></td><td>Servidor LLRP emulado: campo RF, potencia, filtro Select, ROSpec y línea temporal reproducible.</td></tr>
+              <tr><td><code>bridge</code></td><td><a href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab/blob/develop/src/main/java/dev/jpje/rfidmqtt/bridge/LlrpClient.java" target="_blank" rel="noopener"><code>LlrpClient</code></a>, <a href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab/blob/develop/src/main/java/dev/jpje/rfidmqtt/bridge/MqttGateway.java" target="_blank" rel="noopener"><code>MqttGateway</code></a></td><td>Cliente LLRP (host) y puente MQTT 5 con LWT, retained, comandos y simulación.</td></tr>
+              <tr><td><code>education</code></td><td><code>EducationController</code>, <code>EpcEducationService</code>, <code>LlrpEducationService</code></td><td>API didáctica: desglosa EPC y tramas LLRP para el panel y esta academia.</td></tr>
+              <tr><td>raíz</td><td><code>LabRuntime</code>, <code>LabProperties</code>, <code>LabConfiguration</code>, <code>LabInfoController</code></td><td>Arranque por lector (réplica configuración → trío de beans) y defaults de UI/despliegue.</td></tr>
+              <tr><td><code>static</code></td><td><code>app.js</code>, <code>academy/</code></td><td>Panel MQTT por WebSocket y esta academia estática sin build.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="kit">
+        <h2 class="kit-title">Del concepto a la clase</h2>
+        <div class="fact-list">
+          <div><b>EPC de 96 bits</b><span><code>Sgtin96.fromHex(hex).tagUri()</code> — inmutable, validado y con test vector del ejemplo GS1.</span></div>
+          <div><b>Trama LLRP</b><span><code>Llrp.write(out, message)</code> y <code>Llrp.read(in)</code> — única puerta a la red; el resto son builders/parsers puros.</span></div>
+          <div><b>Lector como servidor</b><span><code>VirtualLlrpReader.acceptLoop()</code> abre TCP, saluda con <code>READER_EVENT_NOTIFICATION</code> y sirve cada sesión en un hilo virtual.</span></div>
+          <div><b>Inventario</b><span><code>LlrpClient</code> envía <code>ADD/DELETE/ENABLE/START_ROSPEC</code> y espera la respuesta con timeout; <code>onReads</code> recibe lotes.</span></div>
+          <div><b>Puente MQTT</b><span><code>MqttGateway</code> registra LWT en el CONNECT, se suscribe con <code>noLocal</code>, publica JSON y responde comandos.</span></div>
+          <div><b>Repetible</b><span><code>Scenario</code> usa semilla + tick, no reloj de pared: dos ejecuciones dan el mismo informe.</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="kit">
+        <h2 class="kit-title">Leer el repositorio en 15 minutos</h2>
+        <ol class="checklist">
+          <li><b>Entiende el contrato:</b> abre el README y sigue el flujo de una lectura. Fíjate en los campos del JSON.</li>
+          <li><b>Byte a byte:</b> lee <code>LlrpWireFormatTest</code>; cada test congela un ejemplo de la especificación.</li>
+          <li><b>Sigue un tag:</b> <code>VirtualLlrpReader.readRound()</code> → <code>LlrpMessages.roAccessReport()</code> → <code>LlrpClient</code> → <code>MqttGateway.onReads()</code>.</li>
+          <li><b>Rompe algo a propósito:</b> cambia la potencia, ejecuta <code>mvn test</code> y observa qué test te avisa.</li>
+          <li><b>Míralo vivir:</b> <code>docker compose up -d</code>, <code>mvn spring-boot:run</code> y abre <code>http://localhost:8080</code>.</li>
+        </ol>
+      </div>
+
+      <div class="kit">
+        <h2 class="kit-title">Ejercicios para seguir creciendo</h2>
+        <ol class="checklist">
+          <li>Añade un mensaje LLRP nuevo a <code>LlrpMessages</code> con su test de bytes congelados.</li>
+          <li>Implementa <code>GET_READER_CAPABILITIES</code> en el lector virtual y respóndelo en <code>handle()</code>.</li>
+          <li>Publica un <code>event</code> MQTT cuando un tag entra o sale del campo (usa <code>onChange</code>).</li>
+          <li>Añade una regla de ACL en Mosquitto para separar un cliente solo-lectura.</li>
+          <li>Escribe un test de contrato para el patrón request/response con <code>responseTopic</code>.</li>
+        </ol>
+      </div>
+    </div>
+
+    <div class="kit">
+      <h2 class="kit-title">Fragmento representativo: publicar un lote</h2>
+      <pre><code>@Override
+public void onReads(List&lt;TagRead&gt; reads) {
+  var msg = new LinkedHashMap&lt;String, Object&gt;();
+  msg.put("readerId", readerId);
+  msg.put("timestamp", Instant.now().toString());
+  msg.put("count", reads.size());
+  msg.put("reads", reads.stream().map(MqttGateway::toJson).toList());
+  publish(base + "/reads", write(msg), 0, false); // QoS 0: si el consumidor no sigue, se pierde
+}</code></pre>
+      <p class="muted compact">Observa cómo un objeto Java (<code>TagRead</code>) se convierte en JSON solo en el borde MQTT.
+        El núcleo RFID (<code>epc</code>, <code>llrp</code>, <code>reader</code>) no sabe nada de MQTT; el núcleo MQTT no sabe nada de bits.</p>
+    </div>
+  </section>
+
+  <!-- ===================== RETOS ===================== -->
+  <section class="view" id="view-challenges" data-view="challenges" aria-labelledby="h-challenges" hidden>
+    <div class="lesson-head">
+      <p class="eyebrow">Lección 06 · Autoevaluación</p>
+      <h1 id="h-challenges">Retos y preguntas</h1>
+      <p class="lead">Comprueba si sabes explicar lo que hace el laboratorio: EPC, LLRP, MQTT y Java.
+        Cada respuesta incluye una explicación para volver a la lección correcta.</p>
+    </div>
+
+    <div class="callout callout-blue">
+      <strong>Cómo usarlo:</strong> elige una opción por pregunta, pulsa “Corregir” y lee la explicación aunque
+      aciertes. Si fallas, el enlace de repaso te lleva a la lección exacta. Al final puedes repetir el test.
+    </div>
+
+    <div class="kit">
+      <h2 class="kit-title">Test de conceptos <span class="badge" id="quizProgress">0/10 respondidas</span></h2>
+      <div id="quiz" class="quiz-grid"></div>
+      <div class="row">
+        <button class="btn btn-primary" id="quizCheck" type="button">Corregir respuestas</button>
+        <button class="btn" id="quizReset" type="button">Volver a empezar</button>
+        <span id="quizScore" class="badge" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="kit">
+      <h2 class="kit-title">Retos de laboratorio</h2>
+      <div class="grid2">
+        <ol class="checklist">
+          <li><b>Inspecciona un EPC:</b> abre el panel, inicia inventario y pulsa una fila. Localiza en el mapa de bits el byte de cabecera y el serial.</li>
+          <li><b>Compara w y W:</b> suscríbete con <code>mosquitto_sub -t 'rfid/#' -v</code> y luego con <code>-t 'rfid/+/reads' -v</code>. ¿Qué deja de llegar?</li>
+          <li><b>Fuerza un LWT:</b> con el panel conectado, mata el proceso Java con <code>kill -9</code>. ¿Quién publica OFFLINE y por qué es retained?</li>
+        </ol>
+        <ol class="checklist" start="4">
+          <li><b>Baja la potencia a 6 dBm:</b> desde los mandos o con <code>sim {"action":"power","antenna":0,"dbm":6}</code>. Explica la relación entre potencia, probabilidad de lectura y RSSI.</li>
+          <li><b>Cambia el escenario:</b> carga <code>dock-entry</code> y observa cómo los tags aparecen y desaparecen según la línea temporal.</li>
+          <li><b>Rompe y repara:</b> cambia un byte de una prueba golden de LLRP y ejecuta <code>mvn test</code>. ¿Qué test detecta el error y por qué?</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <p><strong>poncio-rfid-mqtt-lab</strong> · Laboratorio docente RFID ↔ MQTT · GPL-3.0-only</p>
+  <p>
+    <a href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab/blob/develop/docs/TEACHER_GUIDE.md" target="_blank" rel="noopener">Guía docente</a>
+    · <a href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab/blob/develop/README.md" target="_blank" rel="noopener">README</a>
+    · <a href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab" data-repo-link target="_blank" rel="noopener">Código fuente</a>
+  </p>
+</footer>
+
+<script src="academy.js"></script>
+<script src="epc.js"></script>
+<script src="llrp.js"></script>
+<script src="rospec.js"></script>
+<script src="mqtt.js"></script>
+<script src="java.js"></script>
+<script src="challenges.js"></script>
+</body>
+</html>
