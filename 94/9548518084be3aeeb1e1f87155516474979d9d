@@ -1,0 +1,22 @@
+.gitignore
+  h_69a26a9b4aee33 4
+Dockerfile
+  h_69a26a9b4aee33 18
+README.md
+  h_69a26a9b4aee33 1,3,436
+docker-compose.secure.yml
+  h_69a26a9b4aee33 15
+pom.xml
+  h_69a26a9b4aee33 14,16-17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "949548518084be3aeeb1e1f87155516474979d9d",
+  "prompts": {},
+  "humans": {
+    "h_69a26a9b4aee33": {
+      "author": "Juan Pablo Jimenez <juanpje@ext.inditex.com>"
+    }
+  }
+}
