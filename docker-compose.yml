@@ -1,15 +1,13 @@
 # Laboratorio RFID ↔ MQTT. Red propia, límites por servicio y solo los puertos que usa un humano.
-# Perfiles: container (app dentro de Docker), observability (Telegraf + TimescaleDB + Grafana),
-#           secure (ver docker-compose.secure.yml).
+# Perfiles:
+#  container (app dentro de Docker),
+#  observability (Telegraf + TimescaleDB + Grafana),
+#  secure (ver docker-compose.secure.yml).
 name: rfid-lab
-
-networks:
-  rfid-lab:
-    name: rfid-lab
-    driver: bridge
 
 services:
   mosquitto:
+    container_name: rfid-lab-mosquitto
     image: eclipse-mosquitto:2
     ports: ["1883:1883", "9001:9001"]
     volumes: ["./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro"]
@@ -28,6 +26,7 @@ services:
 
   # La app corre en el host por defecto (mvn spring-boot:run): es el bucle de trabajo.
   app:
+    container_name: rfid-lab-app
     profiles: ["container"]
     build: .
     depends_on:
@@ -43,6 +42,7 @@ services:
         limits: {cpus: "2", memory: 1G}
 
   telegraf:
+    container_name: rfid-lab-telegraf
     profiles: ["observability"]
     image: telegraf:1.40.4
     depends_on:
@@ -56,6 +56,7 @@ services:
     deploy: *small
 
   timescaledb:
+    container_name: rfid-lab-timescaledb
     profiles: ["observability"]
     image: timescale/timescaledb:2.31.2-pg18
     environment:
@@ -77,6 +78,7 @@ services:
         limits: {cpus: "1", memory: 512M}
 
   grafana:
+    container_name: rfid-lab-grafana
     profiles: ["observability"]
     image: grafana/grafana:13.2.7
     depends_on:
@@ -100,3 +102,12 @@ services:
 
 volumes:
   tsdb-data:
+
+networks:
+  rfid-lab:
+    name: rfid-lab
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.50.0.0/16
+          gateway: 172.50.0.1

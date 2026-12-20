@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RFID ↔ MQTT · Laboratorio</title>
 <link rel="stylesheet" href="app.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231a56db'/%3E%3Cpath d='M9 12h12M9 16h8M9 20h5' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3Ccircle cx='23' cy='20' r='2.6' fill='%239ec5ff'/%3E%3C/svg%3E">
 </head>
 <body>
 
@@ -14,6 +15,10 @@
     <span class="brand-sub">Laboratorio docente</span>
   </div>
   <div class="masthead-actions">
+    <nav class="top-links" aria-label="Recursos de aprendizaje">
+      <a class="top-link" href="/academy/index.html" data-academy-link>Academia</a>
+      <a class="top-link" href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab" data-repo-link target="_blank" rel="noopener">Código</a>
+    </nav>
     <details class="conn">
       <summary>Conexión</summary>
       <div class="conn-body">
@@ -22,7 +27,7 @@
           <label class="field"><span>Usuario</span><input id="user" placeholder="usuario" autocomplete="username"></label>
           <label class="field"><span>Contraseña</span><input id="pass" type="password" placeholder="contraseña" autocomplete="current-password"></label>
         </div>
-        <label class="check"><input type="checkbox" id="persist"><span>Sesión persistente<span class="help" tabindex="0" role="note" aria-label="Qué es una sesión persistente" data-tip="cleanStart=false con 5 min de expiración: un comando QoS 1 publicado mientras no hay nadie se ejecuta al volver.">?</span></span></label>
+        <div class="check"><label for="persist"><input type="checkbox" id="persist"><span>Sesión persistente</span></label><button type="button" class="help" aria-label="Qué es una sesión persistente" data-tip="cleanStart=false con 5 min de expiración: un comando QoS 1 publicado mientras no hay nadie se ejecuta al volver.">?</button></div>
       </div>
     </details>
     <button id="connect" class="btn" type="button">Conectar</button>
@@ -57,6 +62,8 @@
         <div class="actions">
           <button class="btn btn-primary btn-xl" data-cmd="start" type="button" title="START_ROSPEC: el lector empieza a informar lecturas" disabled><span class="glyph" aria-hidden="true">▶</span> Inventario</button>
           <button class="btn" data-cmd="stop" type="button" title="STOP_ROSPEC: deja de informar lecturas" disabled><span class="glyph" aria-hidden="true">■</span> Parar</button>
+          <button class="btn btn-sm" data-cmd="enable" type="button" title="ENABLE_ROSPEC: DISABLED → INACTIVE" disabled>Habilitar ROSpec</button>
+          <button class="btn btn-sm" data-cmd="disable" type="button" title="DISABLE_ROSPEC: INACTIVE → DISABLED" disabled>Deshabilitar</button>
         </div>
         <div class="kpis">
           <div class="kpi" aria-live="polite" title="EPC distintos vistos desde que conectaste"><b id="kUnique">0</b><span>EPC únicos</span></div>
@@ -66,21 +73,21 @@
       </div>
 
       <div class="group">
-        <h3 class="group-title">Campo RF <span class="tag">simulado</span><span class="help" tabindex="0" role="note" aria-label="Qué es el campo RF" data-tip="El mundo físico simulado: las etiquetas que hay delante de las antenas. Meter, sacar o vaciar tags cambia lo que el lector ve.">?</span></h3>
+        <h3 class="group-title">Campo RF <span class="tag">simulado</span><button type="button" class="help" aria-label="Qué es el campo RF" data-tip="El mundo físico simulado: las etiquetas que hay delante de las antenas. Meter, sacar o vaciar tags cambia lo que el lector ve.">?</button></h3>
         <div class="grid3">
           <button class="btn" data-sim="addTags" data-count="10" type="button" disabled>+10 tags</button>
           <button class="btn" data-sim="removeTags" data-count="5" type="button" disabled>−5 tags</button>
           <button class="btn" data-sim="clear" type="button" disabled>Vaciar</button>
         </div>
         <div class="inline">
-          <label class="field"><span>Escenario</span><input id="scenario" list="scenarios" placeholder="entrada-muelle" spellcheck="false"></label>
-          <datalist id="scenarios"><option value="entrada-muelle"></option><option value="vacio"></option></datalist>
+          <label class="field"><span>Escenario</span><input id="scenario" list="scenarios" placeholder="dock-entry" spellcheck="false"></label>
+          <datalist id="scenarios"><option value="dock-entry"></option><option value="empty"></option></datalist>
           <button id="playScenario" class="btn" type="button" disabled>Cargar</button>
         </div>
       </div>
 
       <div class="group">
-        <h3 class="group-title">Ajustes RF<span class="help" tabindex="0" role="note" aria-label="Qué son los ajustes RF" data-tip="Cómo lee el lector ese campo: potencia de emisión, qué antena escucha y qué EPC acepta (filtro Select). Menos potencia alcanza menos distancia.">?</span></h3>
+        <h3 class="group-title">Ajustes RF<button type="button" class="help" aria-label="Qué son los ajustes RF" data-tip="Cómo lee el lector ese campo: potencia de emisión, qué antena escucha y qué EPC acepta (filtro Select). Menos potencia alcanza menos distancia.">?</button></h3>
         <div class="grid-rf">
           <label class="field"><span>Potencia (dBm)</span><input id="power" value="27" inputmode="numeric" title="Potencia de emisión, 5..33 dBm. Menos potencia = menos tags y RSSI más bajo"></label>
           <label class="field"><span>Antena</span><input id="antennaSel" value="0" inputmode="numeric" title="0 = todas las antenas; 1..N una sola"></label>
@@ -91,6 +98,21 @@
           <button id="setFilter" class="btn" type="button" disabled>Filtrar</button>
         </div>
         <p class="hintline">Antena 0 = todas · filtro por prefijo EPC.</p>
+      </div>
+
+      <div class="group guide" aria-labelledby="h-guide">
+        <h3 class="group-title" id="h-guide">Ruta guiada <span class="tag" id="guideProgress">0/7</span>
+          <button type="button" class="help" aria-label="Cómo usar la ruta guiada" data-tip="Marca cada paso al practicar con el laboratorio. Puedes hacerlos en orden o volver cuando quieras: el progreso se guarda en este navegador.">?</button>
+        </h3>
+        <ol class="steps" id="guideSteps">
+          <li data-step="connect"><span>Conecta al broker MQTT</span></li>
+          <li data-step="field"><span>Carga un escenario o añade tags</span></li>
+          <li data-step="inventory"><span>Inicia el inventario</span></li>
+          <li data-step="reads"><span>Observa lecturas y EPC</span></li>
+          <li data-step="epc"><span>Inspecciona un EPC (SGTIN-96)</span></li>
+          <li data-step="rf"><span>Prueba potencia o filtro Select</span></li>
+          <li data-step="inspect"><span>Inspecciona un mensaje en el bus</span></li>
+        </ol>
       </div>
 
     </div>
@@ -125,7 +147,7 @@
   <section class="panel bus" aria-labelledby="h-bus">
     <div class="panel-head">
       <span class="idx">03</span>
-      <h2 id="h-bus">Bus MQTT</h2><span class="help" tabindex="0" role="note" aria-label="Qué muestra el bus" data-tip="El bus en crudo, como lo vería mosquitto_sub. Llega lo que cubre la suscripción (+ un nivel, # todo lo que sigue). Pulsa un mensaje para ver sus propiedades MQTT 5.">?</span>
+      <h2 id="h-bus">Bus MQTT</h2><button type="button" class="help" aria-label="Qué muestra el bus" data-tip="El bus en crudo, como lo vería mosquitto_sub. Llega lo que cubre la suscripción (+ un nivel, # todo lo que sigue). Pulsa un mensaje para ver sus propiedades MQTT 5.">?</button>
     </div>
     <div class="panel-body">
       <div class="busbar">
@@ -146,8 +168,12 @@
         <p class="log-empty">Sin mensajes todavía. Conecta al broker para ver el bus.</p>
       </div>
 
+      <div class="detail-tools" id="detailTools" hidden>
+        <span id="detailKind" class="tag"></span>
+        <button id="copyDetail" class="btn btn-quiet btn-tiny" type="button">Copiar detalle</button>
+      </div>
       <pre id="detail"></pre>
-      <p class="detail-hint">Pulsa un mensaje del log para verlo entero.</p>
+      <p class="detail-hint" id="detailHint">Pulsa un mensaje del log para verlo entero y entender sus propiedades MQTT 5.</p>
 
       <details class="advanced">
         <summary>Modo avanzado · publicar a mano</summary>
@@ -166,6 +192,17 @@
     </div>
   </section>
 </main>
+
+<dialog id="epcDialog" class="modal" aria-labelledby="epcTitle">
+  <div class="modal-head">
+    <div>
+      <span class="idx">EPC</span>
+      <h2 id="epcTitle">Inspector SGTIN-96</h2>
+    </div>
+    <button id="closeEpc" class="modal-close" type="button" aria-label="Cerrar inspector">×</button>
+  </div>
+  <div id="epcBody" class="modal-body"></div>
+</dialog>
 
 <script src="vendor/mqtt.min.js"></script>
 <script src="app.js"></script>

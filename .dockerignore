@@ -1,0 +1,46 @@
+# Version control and CI metadata
+.git
+.gitignore
+.gitattributes
+.githooks
+.github
+
+# Local IDE and OS files
+.idea
+.vscode
+*.iml
+.DS_Store
+Thumbs.db
+
+# Build output and local artifacts
+target/
+build/
+out/
+*.class
+*.jar
+*.war
+*.ear
+*.log
+hs_err_pid*
+replay_pid*
+
+# Local tooling, documentation and non-runtime assets
+.editorconfig
+.commitlintrc.json
+.opencode/
+scripts/
+README.md
+*.md
+docker-compose*.yml
+grafana/
+observability/
+mosquitto/
+
+# Secrets and local credentials
+.env
+.env.*
+*.pem
+*.key
+*.crt
+*.p12
+*.jks
