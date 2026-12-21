@@ -1,0 +1,48 @@
+package dev.jpje.rfidmqtt.education;
+
+import java.util.Map;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/** Small Java endpoints behind the teaching tools of the panel and academy. */
+@RestController
+@RequestMapping("/api/education")
+public class EducationController {
+
+  private final EpcEducationService epc = new EpcEducationService();
+  private final LlrpEducationService llrp = new LlrpEducationService();
+  private final LlrpSchemaService schema = new LlrpSchemaService();
+  private final RoSpecLabService roSpecLab = new RoSpecLabService();
+
+  @GetMapping("/epc/{hex}")
+  public EpcEducationService.EpcExplanation epc(@PathVariable String hex) {
+    return epc.explain(hex);
+  }
+
+  @GetMapping("/llrp/{hex}")
+  public LlrpEducationService.LlrpExplanation llrp(@PathVariable String hex) {
+    return llrp.explain(hex);
+  }
+
+  @GetMapping("/llrp/schema")
+  public LlrpSchemaService.Schema llrpSchema() {
+    return schema.schema();
+  }
+
+  @GetMapping("/llrp/rospec")
+  public RoSpecLabService.Plan llrpRoSpec(@RequestParam(defaultValue = "1") long roSpecId) {
+    return roSpecLab.plan(roSpecId);
+  }
+
+  @ExceptionHandler(IllegalArgumentException.class)
+  @ResponseStatus(HttpStatus.BAD_REQUEST)
+  public Map<String, String> badRequest(IllegalArgumentException e) {
+    return Map.of("error", String.valueOf(e.getMessage()));
+  }
+}

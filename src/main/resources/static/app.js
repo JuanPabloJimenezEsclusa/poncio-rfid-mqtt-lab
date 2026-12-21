@@ -14,9 +14,47 @@ const state = {
   reads: [],          // timestamps of the last reads, for the rate
   fields: new Map(),  // readerId -> tags in the RF field
   dirty: true,
+  config: {},
 };
 
 let pendingTimer = 0;
+
+const GUIDE_KEY = 'poncio-rfid-lab-guide';
+
+function completeStep(key) {
+  const item = document.querySelector(`#guideSteps [data-step="${key}"]`);
+  if (!item || item.classList.contains('done')) {
+    return;
+  }
+  item.classList.add('done');
+  const all = document.querySelectorAll('#guideSteps li');
+  const done = document.querySelectorAll('#guideSteps li.done').length;
+  $('guideProgress').textContent = `${done}/${all.length}`;
+  try {
+    const saved = new Set(JSON.parse(localStorage.getItem(GUIDE_KEY) || '[]'));
+    saved.add(key);
+    localStorage.setItem(GUIDE_KEY, JSON.stringify([...saved]));
+  } catch (e) {
+    /* storage unavailable: progress lives only in memory */
+  }
+}
+
+function restoreGuide() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(GUIDE_KEY) || '[]');
+    saved.forEach((key) => {
+      const item = document.querySelector(`#guideSteps [data-step="${key}"]`);
+      if (item) {
+        item.classList.add('done');
+      }
+    });
+    const all = document.querySelectorAll('#guideSteps li');
+    const done = document.querySelectorAll('#guideSteps li.done').length;
+    $('guideProgress').textContent = `${done}/${all.length}`;
+  } catch (e) {
+    /* ignore corrupted storage */
+  }
+}
 
 const root = () => ($('root').value || 'rfid').trim().replace(/\/+$/, '');
 const reader = () => $('reader').value;
@@ -28,7 +66,45 @@ const badge = (el, text, cls) => {
 // ---- connection ----
 
 function defaultUrl() {
-  return `ws://${location.hostname}:9001`;
+  const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
+  return `${scheme}://${location.hostname}:${scheme === 'wss' ? 9443 : 9001}`;
+}
+
+async function loadUiConfig() {
+  const params = new URLSearchParams(location.search);
+  if (/^https?:$/.test(location.protocol)) {
+    try {
+      const response = await fetch('/api/lab/config', { headers: { Accept: 'application/json' } });
+      if (response.ok) {
+        state.config = await response.json();
+        if (state.config.wsUrl) {
+          $('url').value = state.config.wsUrl;
+        }
+        if (state.config.topicRoot) {
+          $('root').value = state.config.topicRoot;
+          $('filter').value = `${state.config.topicRoot}/#`;
+          $('pubTopic').value = `${state.config.topicRoot}/reader-01/cmd`;
+        }
+        if (state.config.academyUrl) {
+          document.querySelectorAll('[data-academy-link]').forEach((a) => { a.href = state.config.academyUrl; });
+        }
+        if (state.config.repositoryUrl) {
+          document.querySelectorAll('[data-repo-link]').forEach((a) => { a.href = state.config.repositoryUrl; });
+        }
+      }
+    } catch (e) {
+      /* static hosting: keep defaults and query parameters */
+    }
+  }
+  if (params.get('ws')) {
+    $('url').value = params.get('ws');
+  }
+  if (params.get('root')) {
+    const rootValue = params.get('root').replace(/\/+$/, '');
+    $('root').value = rootValue;
+    $('filter').value = `${rootValue}/#`;
+    $('pubTopic').value = `${rootValue}/reader-01/cmd`;
+  }
 }
 
 function setEnabled(on) {
@@ -73,6 +149,7 @@ function connect() {
     $('connect').textContent = 'Desconectar';
     setEnabled(true);
     setPending(false);
+    completeStep('connect');
     subscribe();
   });
   c.on('reconnect', () => badge($('badge-mqtt'), 'MQTT reconectando', 'warn'));
@@ -123,6 +200,9 @@ function onMessage(topic, payload, packet) {
       if (id === reader()) {
         renderReaderState(status);
         setPending(false);
+        if (status.state === 'INVENTORY_RUNNING') {
+          completeStep('inventory');
+        }
       }
     } catch (e) {
       /* not JSON: ignore */
@@ -155,6 +235,9 @@ function onReads(text) {
     return;
   }
   const now = Date.now();
+  if ((batch.reads || []).length) {
+    completeStep('reads');
+  }
   for (const r of batch.reads || []) {
     const prev = state.tags.get(r.epc);
     state.tags.set(r.epc, {
@@ -195,7 +278,8 @@ function renderReaderState(status) {
   const st = status.state || '?';
   const broken = st === 'OFFLINE' || st === 'DISCONNECTED';
   // verde = leyendo, ámbar = conectado pero parado, gris = conectado en reposo, rojo = caído
-  const cls = st === 'INVENTORY_RUNNING' ? 'ok' : broken ? 'err' : st === 'INVENTORY_STOPPED' ? 'warn' : '';
+  const cls = st === 'INVENTORY_RUNNING' ? 'ok' : broken ? 'err'
+    : (st === 'INVENTORY_STOPPED' || st === 'ROSPEC_DISABLED') ? 'warn' : '';
   badge($('badge-state'), st, cls);
   badge($('badge-llrp'), broken ? 'LLRP sin conexión' : 'LLRP ok', broken ? 'err' : 'ok');
 }
@@ -213,6 +297,16 @@ function renderTags() {
   for (const epc of epcs) {
     const t = state.tags.get(epc);
     const tr = document.createElement('tr');
+    tr.className = 'tag-row';
+    tr.tabIndex = 0;
+    tr.title = 'Pulsa para ver el desglose de bits del EPC';
+    tr.onclick = () => inspectEpc(epc);
+    tr.onkeydown = (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        inspectEpc(epc);
+      }
+    };
 
     // el EPC y su SGTIN van en la misma celda, en dos lineas: caben enteros y se leen mejor
     const id = document.createElement('td');
@@ -274,7 +368,18 @@ function logMessage(topic, text, packet) {
   }
 }
 
+const DETAIL_NOTES = {
+  reads: 'Lote de lecturas RFID: cada elemento es un EPC leído por una antena con su RSSI y contador.',
+  status: 'Estado del lector: retained y QoS 1; si el bridge desaparece, el broker publica el LWT OFFLINE.',
+  field: 'Tamaño del campo RF simulado: retained para que un panel nuevo vea el estado real al entrar.',
+  config: 'Configuración vigente del lector (potencia, filtro Select y memorias): retained.',
+  cmd: 'Comando del panel: viaja con QoS 1 y normalmente responseTopic + correlationData (patrón petición/respuesta MQTT 5).',
+  sim: 'Orden didáctica al simulador: cambiar tags, potencia o filtro sin tocar hardware.',
+  reply: 'Respuesta al comando: conserva correlationData para que el emisor sepa a qué petición contesta.',
+};
+
 function showDetail(topic, text, packet) {
+  completeStep('inspect');
   const p = packet.properties || {};
   const props = {
     qos: packet.qos,
@@ -285,7 +390,44 @@ function showDetail(topic, text, packet) {
     correlationData: p.correlationData ? new TextDecoder().decode(p.correlationData) : undefined,
     userProperties: p.userProperties,
   };
-  $('detail').textContent = `topic: ${topic}\nproperties: ${JSON.stringify(props, null, 2)}\n\npayload:\n${pretty(text)}`;
+  const kind = topic.split('/').pop();
+  $('detailKind').textContent = kind || 'mensaje';
+  $('detailTools').hidden = false;
+  const notes = [DETAIL_NOTES[kind]].filter(Boolean);
+  if (props.retained) {
+    notes.push('Retained: el broker conserva el último valor de este topic y lo entrega nada más suscribirse.');
+  }
+  if (props.qos === 0) {
+    notes.push('QoS 0: como mucho una vez; si el consumidor no sigue el ritmo, el mensaje se pierde (a propósito en reads).');
+  } else if (props.qos === 1) {
+    notes.push('QoS 1: al menos una vez; el emisor espera PUBACK y puede haber duplicados.');
+  } else if (props.qos === 2) {
+    notes.push('QoS 2: exactamente una vez; más intercambios de control para evitar duplicados.');
+  }
+  if (p.responseTopic) {
+    notes.push('responseTopic: indica al receptor dónde responder sin conocer el topic de vuelta.');
+  }
+  if (p.correlationData) {
+    notes.push('correlationData: bytes que permiten casar la respuesta con la petición.');
+  }
+  if (p.userProperties) {
+    notes.push('userProperties: metadatos clave/valor propios de MQTT 5 (aquí readerId y schema).');
+  }
+  if (p.contentType) {
+    notes.push('contentType: declara el formato del payload (application/json).');
+  }
+  if (p.messageExpiryInterval) {
+    notes.push(`messageExpiryInterval (${p.messageExpiryInterval} s): el broker descarta comandos caducados.`);
+  }
+  const lines = [
+    `topic: ${topic}`,
+    `nota: ${notes.join(' ') || 'Mensaje MQTT publicado en el bus del laboratorio.'}`,
+    `properties: ${JSON.stringify(props, null, 2)}`,
+    '',
+    'payload:',
+    pretty(text),
+  ];
+  $('detail').textContent = lines.join('\n');
 }
 
 function pretty(text) {
@@ -294,6 +436,100 @@ function pretty(text) {
   } catch (e) {
     return text;
   }
+}
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) {
+    node.className = className;
+  }
+  if (text !== undefined && text !== null) {
+    node.textContent = String(text);
+  }
+  return node;
+}
+
+async function inspectEpc(hex) {
+  const dialog = $('epcDialog');
+  const body = $('epcBody');
+  body.replaceChildren(el('p', 'epc-loading', 'Consultando al servicio Java de EPC…'));
+  if (!dialog.open) {
+    dialog.showModal();
+  }
+  try {
+    const response = await fetch(`/api/education/epc/${encodeURIComponent(hex)}`, {
+      headers: { Accept: 'application/json' },
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error || `HTTP ${response.status}`);
+    }
+    renderEpcExplanation(body, data);
+    completeStep('epc');
+  } catch (error) {
+    body.replaceChildren(
+      el('div', 'epc-lead', null),
+      el('div', 'epc-error', `No se pudo inspeccionar el EPC: ${error.message}`));
+    body.firstElementChild.append(el('code', null, hex));
+  }
+}
+
+function renderEpcExplanation(body, data) {
+  body.replaceChildren();
+  const lead = el('div', 'epc-lead');
+  lead.append(el('code', null, data.hex));
+  if (!data.sgtin96) {
+    lead.append(el('p', null, 'EPC válido de 96 bits, pero no sigue el esquema GS1 SGTIN-96.'));
+    body.append(lead, el('div', 'epc-error', data.error || 'Cabecera no reconocida como SGTIN-96.'));
+    return;
+  }
+  lead.append(el('p', null, data.tagUri));
+  body.append(lead);
+
+  const bits = el('div', 'epc-bits');
+  bits.setAttribute('aria-label', 'Mapa de bits del EPC');
+  data.segments.forEach((segment, index) => {
+    const part = el('span', `s${index % 6}`, segment.name);
+    part.style.flexGrow = String(segment.endBit - segment.startBit);
+    part.title = `${segment.name}: bits ${segment.startBit}..${segment.endBit - 1} = ${segment.value}`;
+    bits.append(part);
+  });
+  body.append(bits);
+
+  const grid = el('div', 'epc-grid');
+  [
+    ['Filter', data.filter],
+    ['Partition', data.partition],
+    ['Prefijo empresa', `${data.companyPrefixBits} bits · ${data.companyPrefixDigits} dígitos`],
+    ['Company prefix', data.companyPrefix],
+    ['Item reference', data.itemReference],
+    ['Serial', data.serial],
+  ].forEach(([label, value]) => {
+    const cell = el('div', 'epc-cell');
+    cell.append(el('span', null, label), el('b', null, value));
+    grid.append(cell);
+  });
+  body.append(grid);
+
+  const table = el('table', 'epc-table');
+  const head = document.createElement('thead');
+  const headRow = document.createElement('tr');
+  ['Campo', 'Bits', 'Binario', 'Valor', 'Qué explica'].forEach((text) => headRow.append(el('th', null, text)));
+  head.append(headRow);
+  const tbody = document.createElement('tbody');
+  data.segments.forEach((segment) => {
+    const row = document.createElement('tr');
+    row.append(el('td', null, segment.name));
+    const range = el('td', null);
+    range.append(el('code', null, `${segment.startBit}–${segment.endBit - 1}`));
+    row.append(range);
+    const bin = el('td', null);
+    bin.append(el('code', null, segment.binary));
+    row.append(bin, el('td', null, segment.value), el('td', null, segment.description));
+    tbody.append(row);
+  });
+  table.append(head, tbody);
+  body.append(table);
 }
 
 // ---- outgoing ----
@@ -334,6 +570,12 @@ function simulate(action, extra) {
     return;
   }
   state.client.publish(`${t}/sim`, JSON.stringify(Object.assign({ action }, extra || {})), { qos: 1 });
+  if (action === 'addTags' || action === 'removeTags' || action === 'clear' || action === 'script') {
+    completeStep('field');
+  }
+  if (action === 'power' || action === 'filter') {
+    completeStep('rf');
+  }
 }
 
 function publishFree() {
@@ -361,10 +603,27 @@ function publishFree() {
 
 $('url').value = defaultUrl();
 $('pubTopic').value = 'rfid/reader-01/cmd';
+loadUiConfig();
 
 $('connect').onclick = () => (state.client ? disconnect() : connect());
 $('subscribe').onclick = subscribe;
 $('publish').onclick = publishFree;
+$('copyDetail').onclick = async () => {
+  const button = $('copyDetail');
+  try {
+    await navigator.clipboard.writeText($('detail').textContent);
+    button.textContent = 'Copiado';
+  } catch (e) {
+    button.textContent = 'No disponible';
+  }
+  setTimeout(() => { button.textContent = 'Copiar detalle'; }, 1500);
+};
+$('closeEpc').onclick = () => $('epcDialog').close();
+$('epcDialog').addEventListener('click', (event) => {
+  if (event.target === $('epcDialog')) {
+    $('epcDialog').close();
+  }
+});
 
 document.querySelectorAll('[data-cmd]').forEach((b) => {
   b.onclick = () => command(b.dataset.cmd);
@@ -378,11 +637,16 @@ $('playScenario').onclick = () => {
     simulate('script', { name });
   }
 };
-$('setPower').onclick = () => simulate('power', {
-  antenna: Number($('antennaSel').value) || 0,
-  dbm: Number($('power').value),
-});
-$('setFilter').onclick = () => simulate('filter', { epcPrefix: $('epcFilter').value.trim() });
+$('setPower').onclick = () => {
+  simulate('power', {
+    antenna: Number($('antennaSel').value) || 0,
+    dbm: Number($('power').value),
+  });
+};
+$('setFilter').onclick = () => {
+  const prefix = $('epcFilter').value.trim();
+  simulate('filter', { epcPrefix: prefix });
+};
 $('resetTags').onclick = () => {
   state.tags.clear();
   state.reads = [];
@@ -407,4 +671,5 @@ setInterval(() => {
   }
 }, 500);
 
+restoreGuide();
 setEnabled(false);

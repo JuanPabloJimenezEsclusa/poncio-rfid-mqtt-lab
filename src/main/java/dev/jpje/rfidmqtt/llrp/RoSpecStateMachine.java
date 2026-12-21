@@ -1,0 +1,74 @@
+package dev.jpje.rfidmqtt.llrp;
+
+import static dev.jpje.rfidmqtt.llrp.Llrp.*;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * LLRP 1.0.1 ROSpec state machine as data: every command is legal from exactly one state.
+ * Shared by the emulated reader and the teaching API so they cannot drift apart.
+ */
+public final class RoSpecStateMachine {
+
+  private RoSpecStateMachine() {
+  }
+
+  private record Rule(Set<RoSpecState> from, RoSpecState to, String name) {
+  }
+
+  private static final Map<Integer, Rule> RULES = Map.of(
+      ENABLE_ROSPEC, new Rule(Set.of(RoSpecState.DISABLED), RoSpecState.INACTIVE, "ENABLE_ROSPEC"),
+      START_ROSPEC, new Rule(Set.of(RoSpecState.INACTIVE), RoSpecState.ACTIVE, "START_ROSPEC"),
+      STOP_ROSPEC, new Rule(Set.of(RoSpecState.ACTIVE), RoSpecState.INACTIVE, "STOP_ROSPEC"),
+      DISABLE_ROSPEC, new Rule(Set.of(RoSpecState.INACTIVE), RoSpecState.DISABLED, "DISABLE_ROSPEC"));
+
+  public static RoSpecState initial() {
+    return RoSpecState.DISABLED;
+  }
+
+  /** Returns the next state for a command, or empty when the transition is illegal. */
+  public static Optional<RoSpecState> next(RoSpecState current, int commandType) {
+    Rule rule = RULES.get(commandType);
+    if (current == null || rule == null || !rule.from().contains(current)) {
+      return Optional.empty();
+    }
+    return Optional.of(rule.to());
+  }
+
+  public static boolean isCommand(int messageType) {
+    return RULES.containsKey(messageType);
+  }
+
+  public static String commandName(int messageType) {
+    Rule rule = RULES.get(messageType);
+    return rule == null ? "message " + messageType : rule.name();
+  }
+
+  public static Set<Integer> commands() {
+    return RULES.keySet();
+  }
+
+  /** Legal commands for a state; empty while the ROSpec is ACTIVE except STOP. */
+  public static List<String> legalCommands(RoSpecState current) {
+    return RULES.values().stream()
+        .filter(rule -> rule.from().contains(current))
+        .map(Rule::name)
+        .sorted()
+        .toList();
+  }
+
+  public static Map<Integer, Set<RoSpecState>> allowedFrom() {
+    Map<Integer, Set<RoSpecState>> out = new java.util.TreeMap<>();
+    RULES.forEach((type, rule) -> out.put(type, rule.from()));
+    return java.util.Collections.unmodifiableMap(out);
+  }
+
+  public static Map<Integer, RoSpecState> targets() {
+    Map<Integer, RoSpecState> out = new java.util.TreeMap<>();
+    RULES.forEach((type, rule) -> out.put(type, rule.to()));
+    return java.util.Collections.unmodifiableMap(out);
+  }
+}

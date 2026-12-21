@@ -1,0 +1,515 @@
+'use strict';
+
+// Laboratorio ROSpec: esquema TLV, transiciones legales y constructor de ADD_ROSPEC.
+(function () {
+  const ROSPEC_STATES = ['NONE', 'DISABLED', 'INACTIVE', 'ACTIVE'];
+  const TRANSITIONS = {
+    DISABLED: { ENABLE_ROSPEC: 'INACTIVE' },
+    INACTIVE: { START_ROSPEC: 'ACTIVE', DISABLE_ROSPEC: 'DISABLED' },
+    ACTIVE: { STOP_ROSPEC: 'INACTIVE' },
+  };
+  const COMMANDS = {
+    ADD_ROSPEC: 20, DELETE_ROSPEC: 21, START_ROSPEC: 22, STOP_ROSPEC: 23,
+    ENABLE_ROSPEC: 24, DISABLE_ROSPEC: 25,
+  };
+
+  function u8(value) {
+    return [value & 0xFF];
+  }
+
+  function u16(value) {
+    return [(value >>> 8) & 0xFF, value & 0xFF];
+  }
+
+  function u32(value) {
+    return [
+      Math.floor(value / 0x1000000) & 0xFF,
+      (value >>> 16) & 0xFF,
+      (value >>> 8) & 0xFF,
+      value & 0xFF,
+    ];
+  }
+
+  function concat(...arrays) {
+    const out = [];
+    arrays.forEach((part) => out.push(...part));
+    return out;
+  }
+
+  function hexOf(bytes) {
+    return bytes.map((b) => (b & 0xFF).toString(16).toUpperCase().padStart(2, '0')).join('');
+  }
+
+  function tlv(type, ...parts) {
+    const value = concat(...parts);
+    return concat(u16(type & 0x3FF), u16(4 + value.length), value);
+  }
+
+  function message(type, messageId, body) {
+    const total = 10 + body.length;
+    const first = (1 << 10) | type;
+    return hexOf(concat(u16(first), u32(total), u32(messageId), body));
+  }
+
+  function addRoSpecBody(roSpecId) {
+    const startTrigger = tlv(179, u8(0));
+    const stopTrigger = tlv(182, u8(0), u32(0));
+    const boundary = tlv(178, startTrigger, stopTrigger);
+    const aiStop = tlv(184, u8(0), u32(0));
+    const inventory = tlv(186, u16(1), u8(1));
+    const aiSpec = tlv(183, u16(1), u16(0), aiStop, inventory);
+    const selector = 0x8000 | 0x1000 | 0x0400 | 0x0200 | 0x0080;
+    const content = tlv(238, u16(selector));
+    const report = tlv(237, u8(1), u16(0), content);
+    return tlv(177, u32(roSpecId), u8(0), u8(0), boundary, aiSpec, report);
+  }
+
+  function buildAddRoSpec(roSpecId, messageId) {
+    return message(COMMANDS.ADD_ROSPEC, messageId || 1, addRoSpecBody(roSpecId));
+  }
+
+  function commandFrame(command, roSpecId, messageId) {
+    if (command === 'ADD_ROSPEC') {
+      return buildAddRoSpec(roSpecId, messageId);
+    }
+    const type = COMMANDS[command];
+    const body = command === 'DELETE_ROSPEC' && roSpecId === 0 ? u32(0) : u32(roSpecId);
+    return message(type, messageId, body);
+  }
+
+  function nextState(state, command) {
+    if (command === 'ADD_ROSPEC') {
+      return state === 'NONE'
+        ? { ok: true, state: 'DISABLED' }
+        : { ok: false, state, error: 'ADD_ROSPEC: ya existe una ROSpec con ese ID' };
+    }
+    if (command === 'DELETE_ROSPEC') {
+      return state === 'NONE'
+        ? { ok: false, state, error: 'DELETE_ROSPEC: no hay ROSpec que borrar' }
+        : { ok: true, state: 'NONE' };
+    }
+    const target = TRANSITIONS[state] && TRANSITIONS[state][command];
+    if (target) {
+      return { ok: true, state: target };
+    }
+    return {
+      ok: false, state,
+      error: `${command}: ilegal en ${state} (M_FieldError 101)`,
+    };
+  }
+
+  function lifecycle(roSpecId) {
+    const steps = [
+      ['clear', 'DELETE_ROSPEC', 0, '—', 'Borra todas las ROSpec previas (ID 0 = todas)'],
+      ['add', 'ADD_ROSPEC', roSpecId, 'DISABLED', 'Añade la ROSpec; nace DISABLED'],
+      ['enable', 'ENABLE_ROSPEC', roSpecId, 'INACTIVE', 'Habilita la ROSpec para poder arrancarla'],
+      ['start', 'START_ROSPEC', roSpecId, 'ACTIVE', 'Empieza a emitir RO_ACCESS_REPORT'],
+      ['stop', 'STOP_ROSPEC', roSpecId, 'INACTIVE', 'Detiene el inventario'],
+      ['disable', 'DISABLE_ROSPEC', roSpecId, 'DISABLED', 'Vuelve a DISABLED'],
+      ['remove', 'DELETE_ROSPEC', roSpecId, '—', 'Elimina la ROSpec del lector'],
+    ];
+    return steps.map(([step, command, targetId, expectedState, explanation], index) => ({
+      step, command, type: COMMANDS[command], expectedState, explanation,
+      hex: commandFrame(command, targetId, index + 1),
+    }));
+  }
+
+  const SCHEMA = {
+    header: [
+      ['Reserved', '3 bits', 'Debe viajar a cero'],
+      ['Version', '3 bits', '1 = LLRP 1.0.1'],
+      ['MessageType', '10 bits', '20 ADD_ROSPEC, 22 START_ROSPEC, 61 RO_ACCESS_REPORT...'],
+      ['Length', '32 bits', 'Bytes totales, cabecera incluida'],
+      ['MessageId', '32 bits', 'Casa petición con respuesta'],
+    ],
+    roSpec: {
+      type: 177, name: 'ROSpec', kind: 'TLV',
+      fields: [['ROSpecID', 'u32'], ['Priority', 'u8'], ['CurrentState', 'u8 (0 DISABLED, 1 INACTIVE, 2 ACTIVE)']],
+      summary: 'Receta completa de una sesión de inventario.',
+      children: [
+        {
+          type: 178, name: 'ROBoundarySpec', kind: 'TLV', fields: [],
+          summary: 'Cuándo empieza y termina la ROSpec completa.',
+          children: [
+            {
+              type: 179, name: 'ROSpecStartTrigger', kind: 'TLV',
+              fields: [['ROSpecStartTriggerType', 'u8: 0 Null (host), 1 Immediate, 2 Periodic...']],
+              summary: 'Disparador de inicio.', children: [],
+            },
+            {
+              type: 182, name: 'ROSpecStopTrigger', kind: 'TLV',
+              fields: [['ROSpecStopTriggerType', 'u8: 0 Null (host), 1 Duration...'], ['DurationTriggerValue', 'u32 ms']],
+              summary: 'Disparador de fin.', children: [],
+            },
+          ],
+        },
+        {
+          type: 183, name: 'AISpec', kind: 'TLV',
+          fields: [['AntennaCount', 'u16'], ['AntennaIDs', 'u16[] (0 = todas)']],
+          summary: 'Qué antenas escuchan en esta parte de la ROSpec.',
+          children: [
+            {
+              type: 184, name: 'AISpecStopTrigger', kind: 'TLV',
+              fields: [['AISpecStopTriggerType', 'u8'], ['DurationTriggerValue', 'u32 ms']],
+              summary: 'Cuándo termina esta AISpec.', children: [],
+            },
+            {
+              type: 186, name: 'InventoryParameterSpec', kind: 'TLV',
+              fields: [['InventoryParameterSpecID', 'u16'], ['ProtocolID', 'u8: 1 = EPCglobal C1G2']],
+              summary: 'Parámetros de inventario para las antenas.', children: [],
+            },
+          ],
+        },
+        {
+          type: 237, name: 'ROReportSpec', kind: 'TLV',
+          fields: [['ROReportTrigger', 'u8: 1 = upon N tags or end of AISpec'], ['N', 'u16']],
+          summary: 'Cuándo se emite el RO_ACCESS_REPORT y qué contiene.',
+          children: [
+            {
+              type: 238, name: 'TagReportContentSelector', kind: 'TLV',
+              fields: [['Selector bits', 'u16: 0x9680 = ROSpecID+Antenna+RSSI+FirstSeen+SeenCount']],
+              summary: 'Máscara de campos opcionales del informe.', children: [],
+            },
+          ],
+        },
+      ],
+    },
+    messages: [
+      [20, 'ADD_ROSPEC', 'host → lector'], [21, 'DELETE_ROSPEC', 'host → lector'],
+      [22, 'START_ROSPEC', 'host → lector'], [23, 'STOP_ROSPEC', 'host → lector'],
+      [24, 'ENABLE_ROSPEC', 'host → lector'], [25, 'DISABLE_ROSPEC', 'host → lector'],
+      [30, 'ADD_ROSPEC_RESPONSE', 'lector → host'], [31, 'DELETE_ROSPEC_RESPONSE', 'lector → host'],
+      [32, 'START_ROSPEC_RESPONSE', 'lector → host'], [33, 'STOP_ROSPEC_RESPONSE', 'lector → host'],
+      [34, 'ENABLE_ROSPEC_RESPONSE', 'lector → host'], [35, 'DISABLE_ROSPEC_RESPONSE', 'lector → host'],
+      [61, 'RO_ACCESS_REPORT', 'lector → host'],
+    ],
+    tv: [
+      ['EPC-96', '13', '12 B', 'EPC del tag'],
+      ['ROSpecID', '9', '4 B', 'ROSpec que produjo la lectura'],
+      ['AntennaID', '1', '2 B', 'Antena que vio el tag'],
+      ['PeakRSSI', '6', '1 B', 'Potencia recibida en dBm'],
+      ['FirstSeenTimestampUTC', '2', '8 B', 'Primera vez visto (µs UTC)'],
+      ['TagSeenCount', '8', '2 B', 'Veces visto en la ronda'],
+    ],
+  };
+
+  let state = 'NONE';
+  let logs = [];
+
+  function renderStates() {
+    const box = document.getElementById('rospecStates');
+    if (!box) {
+      return;
+    }
+    box.replaceChildren();
+    ROSPEC_STATES.forEach((name, index) => {
+      const pill = window.Academy.mk('span', `state-pill${name === state ? ' current' : ''}`, name);
+      box.append(pill);
+      if (index < ROSPEC_STATES.length - 1) {
+        box.append(window.Academy.mk('span', 'state-arrow', '→'));
+      }
+    });
+  }
+
+  function renderLog() {
+    const box = document.getElementById('rospecLog');
+    if (!box) {
+      return;
+    }
+    box.replaceChildren();
+    if (!logs.length) {
+      box.append(window.Academy.mk('div', 'log-empty', 'Pulsa un comando para recorrer la máquina de estados.'));
+      return;
+    }
+    logs.forEach((line) => {
+      const row = window.Academy.mk('div', `log-line ${line.css || ''}`);
+      row.append(window.Academy.mk('time', null, line.time),
+        window.Academy.mk('span', 'kind', line.kind),
+        window.Academy.mk('span', 'text', line.text));
+      box.append(row);
+    });
+  }
+
+  function currentRoSpecId() {
+    const input = document.getElementById('rospecId');
+    const value = Number(input ? input.value : 1);
+    return Number.isSafeInteger(value) && value >= 1 && value <= 0xFFFFFFFF ? value : 1;
+  }
+
+  function runCommand(command) {
+    const id = currentRoSpecId();
+    const result = nextState(state, command);
+    let hex;
+    if (command === 'ADD_ROSPEC') {
+      hex = buildAddRoSpec(id, 1);
+    } else if (command === 'DELETE_ROSPEC') {
+      hex = message(COMMANDS.DELETE_ROSPEC, 1, u32(0));
+    } else {
+      hex = commandFrame(command, id, 1);
+    }
+    const time = new Date().toLocaleTimeString('es-ES', { hour12: false });
+    if (result.ok) {
+      state = result.state;
+      logs.unshift({
+        time, kind: 'ok', css: 'delivery',
+        text: `${command}(${id}) → ${state} · M_Success · ${hex}`,
+      });
+    } else {
+      logs.unshift({
+        time, kind: 'error', css: 'warn',
+        text: `${result.error} · ${hex}`,
+      });
+    }
+    logs = logs.slice(0, 30);
+    renderStates();
+    renderLog();
+  }
+
+  function renderBuilt(hex, id) {
+    const box = document.getElementById('rospecBuilt');
+    if (!box) {
+      return;
+    }
+    box.replaceChildren();
+    const head = window.Academy.mk('div', 'result-head');
+    head.append(window.Academy.mk('span', 'badge ok', 'ADD_ROSPEC'),
+      window.Academy.mk('code', null, hex));
+    const meta = window.Academy.mk('p', 'source-link',
+      `ROSpecID ${id} · ${hex.length / 2} bytes · cabecera 10 B + ROSpec TLV ${hex.length / 2 - 10} B`);
+    box.append(head, meta);
+  }
+
+  function buildFromInput() {
+    const id = Number(document.getElementById('rospecBuildId').value);
+    const valid = Number.isSafeInteger(id) && id >= 1 && id <= 0xFFFFFFFF;
+    const hex = valid ? buildAddRoSpec(id, 1) : '';
+    renderBuilt(hex, id);
+    return hex;
+  }
+
+  function renderParam(parent, param, openFirst) {
+    const details = document.createElement('details');
+    details.className = 'schema-node';
+    if (openFirst) {
+      details.open = true;
+    }
+    const summary = document.createElement('summary');
+    summary.append(window.Academy.mk('span', 'tag-pill', `${param.kind} ${param.type}`),
+      window.Academy.mk('b', null, param.name));
+    details.append(summary);
+    details.append(window.Academy.mk('p', 'muted compact', param.summary));
+    if (param.fields.length) {
+      const table = document.createElement('table');
+      table.className = 'data';
+      const tbody = document.createElement('tbody');
+      param.fields.forEach(([name, format]) => {
+        const tr = document.createElement('tr');
+        tr.append(window.Academy.mk('td', null, name), window.Academy.mk('td', null, format));
+        tbody.append(tr);
+      });
+      table.append(tbody);
+      const wrap = document.createElement('div');
+      wrap.className = 'table-wrap';
+      wrap.append(table);
+      details.append(wrap);
+    }
+    if (param.children.length) {
+      const children = document.createElement('div');
+      children.className = 'schema-children';
+      param.children.forEach((child) => renderParam(children, child, false));
+      details.append(children);
+    }
+    parent.append(details);
+  }
+
+  function renderSchema() {
+    const treeBox = document.getElementById('rospecSchema');
+    const msgBox = document.getElementById('rospecMessages');
+    const tvBox = document.getElementById('rospecTv');
+    if (!treeBox || !msgBox || !tvBox) {
+      return;
+    }
+    treeBox.replaceChildren();
+    const headTable = document.createElement('table');
+    headTable.className = 'data';
+    const headBody = document.createElement('tbody');
+    SCHEMA.header.forEach(([name, bits, why]) => {
+      const tr = document.createElement('tr');
+      tr.append(window.Academy.mk('td', null, name), window.Academy.mk('td', null, bits),
+        window.Academy.mk('td', null, why));
+      headBody.append(tr);
+    });
+    headTable.append(headBody);
+    const headWrap = document.createElement('div');
+    headWrap.className = 'table-wrap';
+    headWrap.append(headTable);
+    treeBox.append(window.Academy.mk('h3', 'minor-title', 'Cabecera LLRP (10 bytes)'), headWrap);
+    treeBox.append(window.Academy.mk('h3', 'minor-title', 'Árbol de parámetros de ADD_ROSPEC'));
+    renderParam(treeBox, SCHEMA.roSpec, true);
+
+    msgBox.replaceChildren();
+    msgBox.append(window.Academy.mk('h3', 'minor-title', 'Mensajes del ciclo de vida'));
+    const msgTable = document.createElement('table');
+    msgTable.className = 'data';
+    const thead = document.createElement('thead');
+    const hrow = document.createElement('tr');
+    ['Tipo', 'Mensaje', 'Dirección'].forEach((t) => hrow.append(window.Academy.mk('th', null, t)));
+    thead.append(hrow);
+    const msgBody = document.createElement('tbody');
+    SCHEMA.messages.forEach(([type, name, dir]) => {
+      const tr = document.createElement('tr');
+      tr.append(window.Academy.mk('td', null, type), window.Academy.mk('td', null, name),
+        window.Academy.mk('td', null, dir));
+      msgBody.append(tr);
+    });
+    msgTable.append(thead, msgBody);
+    const msgWrap = document.createElement('div');
+    msgWrap.className = 'table-wrap';
+    msgWrap.append(msgTable);
+    msgBox.append(msgWrap);
+
+    tvBox.replaceChildren();
+    tvBox.append(window.Academy.mk('h3', 'minor-title', 'Campos TV de TagReportData'));
+    const tvTable = document.createElement('table');
+    tvTable.className = 'data';
+    const tvHead = document.createElement('thead');
+    const tvRow = document.createElement('tr');
+    ['TV', 'Tipo', 'Bytes', 'Significado'].forEach((t) => tvRow.append(window.Academy.mk('th', null, t)));
+    tvHead.append(tvRow);
+    const tvBody = document.createElement('tbody');
+    SCHEMA.tv.forEach(([name, type, bytes, what]) => {
+      const tr = document.createElement('tr');
+      tr.append(window.Academy.mk('td', null, name), window.Academy.mk('td', null, type),
+        window.Academy.mk('td', null, bytes), window.Academy.mk('td', null, what));
+      tvBody.append(tr);
+    });
+    tvTable.append(tvHead, tvBody);
+    tvBox.append(tvTable);
+  }
+
+  function normalizeFrames(frames) {
+    return frames.map((f) => ({
+      step: f.step,
+      command: f.command || f.messageName,
+      type: f.type !== undefined ? f.type : f.messageType,
+      expectedState: f.expectedState,
+      explanation: f.explanation,
+      hex: f.hex,
+    }));
+  }
+
+  function renderPlanTable(frames) {
+    const table = document.getElementById('rospecPlan');
+    if (!table) {
+      return;
+    }
+    table.replaceChildren();
+    const thead = document.createElement('thead');
+    const hrow = document.createElement('tr');
+    ['Paso', 'Comando', 'Tipo', 'Estado esperado', 'Bytes (hex)', 'Explicación']
+      .forEach((t) => hrow.append(window.Academy.mk('th', null, t)));
+    thead.append(hrow);
+    const tbody = document.createElement('tbody');
+    frames.forEach((frame) => {
+      const tr = document.createElement('tr');
+      const hexCell = document.createElement('td');
+      hexCell.append(window.Academy.mk('code', null, frame.hex));
+      tr.append(window.Academy.mk('td', null, frame.step), window.Academy.mk('td', null, frame.command),
+        window.Academy.mk('td', null, frame.type), window.Academy.mk('td', null, frame.expectedState),
+        hexCell, window.Academy.mk('td', null, frame.explanation));
+      tbody.append(tr);
+    });
+    table.append(thead, tbody);
+  }
+
+  let planRequest = 0;
+
+  function renderPlan() {
+    const table = document.getElementById('rospecPlan');
+    if (!table) {
+      return;
+    }
+    const id = Number(document.getElementById('rospecId')?.value) || 1;
+    const local = lifecycle(id);
+    renderPlanTable(local);
+    const badge = document.getElementById('rospecPlanStatus');
+    if (badge) {
+      badge.textContent = 'modo estático';
+      badge.className = 'badge';
+    }
+    syncServerPlan(id, ++planRequest);
+  }
+
+  async function syncServerPlan(id, request) {
+    if (typeof fetch !== 'function' || typeof window === 'undefined' || !window.location) {
+      return;
+    }
+    if (!/^https?:$/.test(window.location.protocol)) {
+      return;
+    }
+    try {
+      const response = await fetch(`/api/education/llrp/rospec?roSpecId=${id}`);
+      if (!response.ok || request !== planRequest) {
+        return;
+      }
+      const plan = await response.json();
+      const badge = document.getElementById('rospecPlanStatus');
+      if (!plan || !Array.isArray(plan.frames) || plan.frames.length !== 7) {
+        if (badge) {
+          badge.textContent = 'Java API: respuesta inesperada';
+          badge.className = 'badge warn';
+        }
+        return;
+      }
+      const frames = normalizeFrames(plan.frames);
+      const matches = plan.roSpecId === id && frames[1].hex === buildAddRoSpec(id, 2);
+      renderPlanTable(frames);
+      if (badge) {
+        badge.textContent = matches ? 'Java API ✓ 7 frames coinciden' : 'Java API: datos distintos';
+        badge.className = `badge ${matches ? 'ok' : 'warn'}`;
+      }
+    } catch (e) {
+      // GitHub Pages o sin backend: se queda el plan estático validado por check-academy.
+    }
+  }
+
+  function initRoSpec() {
+    if (!document.getElementById('rospecStates')) {
+      return;
+    }
+    document.querySelectorAll('[data-rospec-cmd]').forEach((button) => {
+      button.addEventListener('click', () => runCommand(button.dataset.rospecCmd));
+    });
+    document.getElementById('rospecReset').addEventListener('click', () => {
+      state = 'NONE';
+      logs = [];
+      renderStates();
+      renderLog();
+    });
+    document.getElementById('rospecId').addEventListener('input', renderPlan);
+    document.getElementById('rospecBuild').addEventListener('click', buildFromInput);
+    document.getElementById('rospecAnalyze').addEventListener('click', () => {
+      const hex = buildFromInput();
+      if (!hex) {
+        return;
+      }
+      window.Academy.showTab('llrp', true);
+      if (window.LlrpLab && window.LlrpLab.analyzeHex) {
+        window.LlrpLab.analyzeHex(hex);
+      }
+      document.getElementById('llrpResult').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    renderStates();
+    renderLog();
+    renderSchema();
+    renderPlan();
+    buildFromInput();
+  }
+
+  window.RoSpecLab = {
+    buildAddRoSpec, commandFrame, lifecycle, nextState, states: ROSPEC_STATES, schema: SCHEMA,
+  };
+  if (typeof document !== 'undefined') {
+    initRoSpec();
+  }
+})();
