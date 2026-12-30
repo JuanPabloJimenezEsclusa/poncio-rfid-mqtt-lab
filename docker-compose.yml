@@ -10,7 +10,7 @@ services:
     container_name: rfid-lab-mosquitto
     image: eclipse-mosquitto:2
     ports: ["1883:1883", "9001:9001"]
-    volumes: ["./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro"]
+    volumes: ["./deploy/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro"]
     networks: [rfid-lab]
     healthcheck:
       test: ["CMD-SHELL", "mosquitto_sub -t '$$SYS/broker/uptime' -C 1 -W 2 || exit 1"]
@@ -50,7 +50,7 @@ services:
         condition: service_healthy
       timescaledb:
         condition: service_healthy
-    volumes: ["./observability/telegraf.conf:/etc/telegraf/telegraf.conf:ro"]
+    volumes: ["./deploy/observability/telegraf.conf:/etc/telegraf/telegraf.conf:ro"]
     networks: [rfid-lab]
     logging: *logs
     deploy: *small
@@ -64,7 +64,7 @@ services:
       POSTGRES_PASSWORD: lab
       POSTGRES_DB: lab
     volumes:
-      - ./observability/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ./deploy/observability/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
       - tsdb-data:/var/lib/postgresql
     networks: [rfid-lab] # sin puerto publicado: se entra por red o con docker compose exec
     healthcheck:
@@ -90,8 +90,8 @@ services:
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
       GF_USERS_ALLOW_SIGN_UP: "false"
     volumes:
-      - ./grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
     ports: ["3000:3000"]
     networks: [rfid-lab]
     logging: *logs

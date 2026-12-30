@@ -32,9 +32,7 @@ scripts/
 README.md
 *.md
 docker-compose*.yml
-grafana/
-observability/
-mosquitto/
+deploy/
 
 # Secrets and local credentials
 .env

@@ -1,7 +1,8 @@
 # poncio-rfid-mqtt-lab
 
-[![CI](https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab/actions/workflows/ci.yml)
 [![Java 27](https://img.shields.io/badge/Java-27-orange)](https://openjdk.org/projects/jdk/27/)
+[![CI](https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab/actions/workflows/ci.yml)
+[![Pages](https://img.shields.io/badge/Docs-GitHub%20Pages-blue.svg)](https://juanpablojimenezesclusa.github.io/poncio-rfid-mqtt-lab/)
 [![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue)](LICENSE)
 
 Laboratorio docente de **RFID** y **MQTT** con **Java** como lenguaje vinculante. Incluye:
@@ -61,6 +62,7 @@ configuración.
 | `resources/static` | Panel web: HTML + CSS + `app.js` + `mqtt.min.js` vendorizado | `index.html`, `app.css`, `app.js` |
 | `resources/static/academy` | Academia interactiva sin build: EPC, LLRP, MQTT, Java y retos | `index.html`, `academy.css`, `*.js` |
 | `scripts` | Sincronización de versiones y comprobación de la academia | `sync-readme-versions.sh`, `check-academy.mjs` |
+| `deploy` | Configuración de infraestructura local: Mosquitto (y TLS), observabilidad y Grafana | `mosquitto/`, `observability/`, `grafana/` |
 
 La app **no tiene API de lectura**: el panel habla MQTT directamente por WebSocket. Solo usa HTTP
 para `/api/lab/config` (defaults del despliegue) y `/api/education/*` (explicaciones didácticas).
@@ -69,17 +71,17 @@ para `/api/lab/config` (defaults del despliegue) y `/api/education/*` (explicaci
 
 | Tecnología | Versión | Para qué |
 |---|---|---|
-| Java | 27 | hilos virtuales: una conexión, un hilo |
-| Spring Boot | 4.2.0 | arranque, configuración, servir el panel y la academia |
-| HiveMQ MQTT client | 1.4.2 | MQTT 5 en el bridge |
-| mqtt.js | 5.17.0 | MQTT 5 en el navegador (vendorizado, sin build) |
-| Jackson | 3.1.8 (`tools.jackson`) | JSON |
+| Java | 27.x | hilos virtuales: una conexión, un hilo |
+| Spring Boot | 4.2.x | arranque, configuración, servir el panel y la academia |
+| HiveMQ MQTT client | 1.4.x | MQTT 5 en el bridge |
+| mqtt.js | 5.17.x | MQTT 5 en el navegador (vendorizado, sin build) |
+| Jackson | 3.1.x (`tools.jackson`) | JSON |
 | LLRP 1.0.1 | a mano | protocolo lector↔host (no hay librería Java mantenida) |
 | Mosquitto | 2 | broker local |
-| Testcontainers | 2.0.5 | broker real en los tests |
+| Testcontainers | 2.0.x | broker real en los tests |
 | JUnit 5 + AssertJ + Awaitility | Spring Boot test | pruebas unitarias, de integración y esperas sin `Thread.sleep` |
-| Checkstyle + JaCoCo | 14.5 / 0.8.16 | estilo y cobertura (>90 % local) |
-| Telegraf + TimescaleDB + Grafana | 1.40 / 2.31 / 13.2 | histórico y dashboards |
+| Checkstyle + JaCoCo | 14.x / 0.8.x | estilo y cobertura (>90 % local) |
+| Telegraf + TimescaleDB + Grafana | 1.x / 2.x / 13.x | histórico y dashboards |
 | Docker Compose | v2 | red propia, límites y perfiles |
 
 ## 3. Arquitectura
@@ -448,7 +450,7 @@ Ambos endpoints de educación devuelven `400` con `{"error": "..."}` ante hex in
 
 ## 11. Ejecutar en local
 
-Requisitos: JDK 27, Maven 3.9+ y Docker (para Mosquitto y para los tests de contrato).
+Requisitos: JDK 27, Maven 3.10+ y Docker (para Mosquitto y para los tests de contrato).
 
 ```bash
 docker compose up -d                 # Mosquitto: 1883 (TCP) y 9001 (WebSocket)
@@ -504,6 +506,9 @@ lab:
 
 ## 13. Perfiles de Docker
 
+Las configuraciones de Mosquitto, Grafana y observabilidad están en `deploy/`; los compose y el
+Dockerfile siguen en la raíz.
+
 | Perfil | Comando | Qué levanta |
 |---|---|---|
 | (por defecto) | `docker compose up -d` | Mosquitto en red `rfid-lab` |
@@ -521,7 +526,7 @@ lab:
 ### Perfil seguro
 
 ```bash
-bash mosquitto/secure/gen-certs.sh          # CA, cert de servidor y contraseñas
+bash deploy/mosquitto/secure/gen-certs.sh   # CA, cert de servidor y contraseñas
 docker compose -f docker-compose.yml -f docker-compose.secure.yml up -d
 ```
 
@@ -529,7 +534,7 @@ Usuarios: `bridge` (escribe lecturas/estado, lee comandos), `panel` (lee todo, e
 `observer` (solo lee). El 9001 sigue en claro a propósito, para comparar con el 9443.
 
 Para conectar la app a ese broker: `lab.mqtt.url=ssl://localhost:8883`,
-`username=bridge`, `password=bridge-secret`, `ca-cert=mosquitto/certs/ca.crt`.
+`username=bridge`, `password=bridge-secret`, `ca-cert=deploy/mosquitto/certs/ca.crt`.
 
 ### Observabilidad
 
@@ -549,10 +554,12 @@ cuando se hace push a `develop`:
 
 1. En GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 2. Push a `develop` (o ejecuta el workflow **Pages** a mano).
-3. La academia queda en `https://<usuario>.github.io/poncio-rfid-mqtt-lab/`.
+3. La academia queda en `https://juanpablojimenezesclusa.github.io/poncio-rfid-mqtt-lab/`.
 
 Funciona sin backend: los simuladores de EPC, LLRP y MQTT son estáticos y se validan en CI con
-`node scripts/check-academy.mjs`.
+`node scripts/check-academy.mjs`. La academia muestra siempre las dos opciones del panel: **Local**
+solo se activa si `http://localhost:8080/` responde; si no, queda deshabilitada y **Render** sigue
+disponible como alternativa.
 
 ### 14.2 Demo completa en Render (Docker + broker público)
 
@@ -567,19 +574,21 @@ Pasos:
 
 1. Sube el repo a GitHub y entra en [Render](https://render.com) → **New → Blueprint**.
 2. Selecciona el repositorio; Render lee `render.yaml` y crea el servicio web gratuito.
-3. Cuando termine el deploy, abre la URL `https://<servicio>.onrender.com/`; el panel ya apunta al
+3. En Render, copia la URL de **Settings → Deploy Hook** y guárdala en GitHub como secreto
+   `RENDER_DEPLOY_HOOK_URL` (**Settings → Secrets and variables → Actions**). El workflow
+   `.github/workflows/deploy.yml` la usa tras un CI correcto en `develop`; `render.yaml` tiene
+   `autoDeployTrigger: "off"` para no desplegar dos veces. La URL del hook es un secreto: si se
+   filtra, regenérala en Render.
+4. Cuando termine el deploy, abre la URL `https://<servicio>.onrender.com/`; el panel ya apunta al
    broker WSS público y la academia está en `/academy/index.html`.
-4. Si Render te pide puerto, no configures nada: la app usa `${PORT:8080}` automáticamente.
+5. Si Render te pide puerto, no configures nada: la app usa `${PORT:8080}` automáticamente.
 
-Advertencias honestas:
+Advertencias:
 
 - Un broker público es **solo para demostración**: cualquiera puede leer o publicar en sus topics.
   Usa una raíz única (`LAB_MQTT_TOPIC_ROOT`) y no envíes datos reales.
 - El plan free de Render duerme el servicio tras inactividad; al despertar, el bridge se reconecta y
   republica `status`, `field` y `config` retenidos.
-- Para producción usarías Mosquitto/TLS con usuarios y ACL (perfil `secure`) en un VPS o servicio gestionado.
-- El mismo contenedor sirve la academia en `/academy/index.html`, así que también puedes enseñarla
-  directamente desde Render si Pages no está activado.
 
 ## 15. Ruta didáctica de 45 minutos
 

@@ -4,10 +4,10 @@ services:
   mosquitto:
     image: eclipse-mosquitto:2
     volumes:
-      - ./mosquitto/secure/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
-      - ./mosquitto/secure/passwd:/mosquitto/config/passwd:ro
-      - ./mosquitto/secure/acl:/mosquitto/config/acl:ro
-      - ./mosquitto/certs:/mosquitto/certs:ro
+      - ./deploy/mosquitto/secure/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./deploy/mosquitto/secure/passwd:/mosquitto/config/passwd:ro
+      - ./deploy/mosquitto/secure/acl:/mosquitto/config/acl:ro
+      - ./deploy/mosquitto/certs:/mosquitto/certs:ro
     ports:
       - "8883:8883"
       - "9001:9001"

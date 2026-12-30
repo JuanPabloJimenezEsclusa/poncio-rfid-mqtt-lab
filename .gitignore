@@ -2,8 +2,8 @@
 docs/superpowers/**
 
 # Mosquitto secure: secretos generados por gen-certs.sh
-mosquitto/certs/
-mosquitto/secure/passwd
+deploy/mosquitto/certs/
+deploy/mosquitto/secure/passwd
 
 ### Java template
 # Compiled class file

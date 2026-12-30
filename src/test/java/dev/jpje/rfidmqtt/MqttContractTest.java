@@ -35,7 +35,7 @@ class MqttContractTest {
   @Container
   static final GenericContainer<?> BROKER = new GenericContainer<>(DockerImageName.parse("eclipse-mosquitto:2"))
       .withExposedPorts(1883)
-      .withCopyFileToContainer(MountableFile.forHostPath("mosquitto/mosquitto.conf"), "/mosquitto/config/mosquitto.conf")
+      .withCopyFileToContainer(MountableFile.forHostPath("deploy/mosquitto/mosquitto.conf"), "/mosquitto/config/mosquitto.conf")
       .waitingFor(Wait.forListeningPorts(1883));
 
   private static String brokerUrl() {
