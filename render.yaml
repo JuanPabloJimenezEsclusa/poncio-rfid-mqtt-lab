@@ -1,0 +1,21 @@
+# Demo gratuita en Render: un único contenedor Spring Boot sirve el panel y la academia,
+# y se conecta al broker público EMQX por TCP; el navegador lo hace por WSS.
+# Para tu propio despliegue, cambia LAB_MQTT_TOPIC_ROOT por una raíz única.
+services:
+  - type: web
+    name: poncio-rfid-mqtt-lab
+    runtime: docker
+    plan: free
+    branch: develop
+    autoDeploy: true
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /
+    envVars:
+      - key: LAB_MQTT_URL
+        value: tcp://broker.emqx.io:1883
+      - key: LAB_UI_WS_URL
+        value: wss://broker.emqx.io:8084/mqtt
+      - key: LAB_MQTT_TOPIC_ROOT
+        value: rfid-lab-demo-jpje
+      - key: JAVA_TOOL_OPTIONS
+        value: -XX:MaxRAMPercentage=75
