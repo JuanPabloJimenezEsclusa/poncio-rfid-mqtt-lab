@@ -31,11 +31,11 @@ jobs:
           java-version: 27
           cache: maven
 
-      - uses: github/codeql-action/init@v4.39.6
+      - uses: github/codeql-action/init@v4.39.7
         with:
           languages: java
           queries: security-and-quality
 
       - run: mvn ${MAVEN_CLI_OPTS} clean compile -DskipTests
 
-      - uses: github/codeql-action/analyze@v4.39.6
+      - uses: github/codeql-action/analyze@v4.39.7
