@@ -136,6 +136,27 @@ for (const match of html.matchAll(/(?:src|href)="([^"#]+)"/g)) {
   const resolved = path.resolve(learning, target.split('?')[0]);
   assert.ok(fs.existsSync(resolved), `activo/enlace local inexistente: ${target}`);
 }
+// Cada lección debe cerrar con fuentes oficiales de alta calidad.
+const viewsWithSources = html.split(/<section class="view"/).slice(1);
+let sourceBlocks = 0;
+for (const section of viewsWithSources) {
+  const view = section.match(/data-view="([^"]+)"/)[1];
+  if (view === 'home') {
+    continue;
+  }
+  const block = section.match(/<details class="official-sources">([\s\S]*?)<\/details>/);
+  assert.ok(block, `la lección ${view} debe incluir fuentes oficiales`);
+  sourceBlocks += 1;
+  const links = [...block[1].matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(links.length >= 2, `la lección ${view} debe ofrecer al menos dos fuentes`);
+  for (const link of links) {
+    const official = /^https:\/\/(www\.gs1\.org|docs\.oasis-open\.org|hivemq\.github\.io|docs\.oracle\.com|docs\.spring\.io)\//.test(link)
+      || /^https:\/\/github\.com\/JuanPabloJimenezEsclusa\/poncio-rfid-mqtt-lab\//.test(link);
+    assert.ok(official, `fuente no oficial en ${view}: ${link}`);
+  }
+}
+assert.equal(sourceBlocks, 6, 'las seis lecciones deben tener bloque de fuentes');
+
 for (const file of ['panel-link.js', 'learning.js', 'epc.js', 'llrp.js', 'rospec.js', 'mqtt.js', 'java.js', 'challenges.js']) {
   const source = fs.readFileSync(path.join(learning, file), 'utf8');
   assert.ok(!source.includes('innerHTML'), `${file} no debe usar innerHTML`);

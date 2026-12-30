@@ -6,11 +6,13 @@
 const $ = (id) => document.getElementById(id);
 const MAX_LOG = 200;
 const WINDOW_MS = 5000;
+const CHART_WINDOW_SECONDS = 30;
+const CHART_MAX_EPCS = 8;
 
 const state = {
   client: null,
   readers: new Map(), // readerId -> last status payload
-  tags: new Map(),    // epc -> {uri, antenna, rssi, seen, last}
+  tags: new Map(),    // epc -> {uri, antenna, rssi, seen, last, slots: Map<second, {count, rssi}>}
   reads: [],          // timestamps of the last reads, for the rate
   fields: new Map(),  // readerId -> tags in the RF field
   dirty: true,
@@ -18,6 +20,7 @@ const state = {
 };
 
 let pendingTimer = 0;
+let lastChartSlot = -1;
 
 const GUIDE_KEY = 'poncio-rfid-lab-guide';
 const GUIDE_RESET_MS = 3000;
@@ -267,17 +270,33 @@ function onReads(text) {
     return;
   }
   const now = Date.now();
+  const nowSlot = Math.floor(now / 1000);
+  const oldestSlot = nowSlot - (CHART_WINDOW_SECONDS - 1);
   if ((batch.reads || []).length) {
     completeStep('reads');
   }
   for (const r of batch.reads || []) {
     const prev = state.tags.get(r.epc);
+    const slots = prev ? prev.slots : new Map();
+    for (const slot of slots.keys()) {
+      if (slot < oldestSlot) {
+        slots.delete(slot);
+      }
+    }
+    const bucket = slots.get(nowSlot) || { count: 0, rssi: r.rssi };
+    const increment = r.seenCount || 1;
+    bucket.count += increment;
+    if (typeof r.rssi === 'number' && (typeof bucket.rssi !== 'number' || r.rssi > bucket.rssi)) {
+      bucket.rssi = r.rssi;
+    }
+    slots.set(nowSlot, bucket);
     state.tags.set(r.epc, {
       uri: r.uri,
       antenna: r.antenna,
       rssi: r.rssi,
-      seen: (prev ? prev.seen : 0) + (r.seenCount || 1),
+      seen: (prev ? prev.seen : 0) + increment,
       last: now,
+      slots,
     });
     state.reads.push(now);
   }
@@ -321,10 +340,88 @@ function renderField() {
   $('kField').textContent = n === undefined ? '-' : n;
 }
 
+function rssiClass(rssi) {
+  if (typeof rssi !== 'number') {
+    return 'rssi-mid';
+  }
+  if (rssi >= -55) {
+    return 'rssi-strong';
+  }
+  return rssi >= -70 ? 'rssi-mid' : 'rssi-weak';
+}
+
+function renderReadsChart(epcs) {
+  const box = $('readsChart');
+  const body = $('readsChartBody');
+  const meta = $('readsChartMeta');
+  if (!box || !body || !meta) {
+    return;
+  }
+  if (!epcs.length) {
+    box.hidden = true;
+    body.replaceChildren();
+    meta.textContent = '';
+    return;
+  }
+  box.hidden = false;
+  const ranked = epcs.map((epc) => ({ epc, tag: state.tags.get(epc) }))
+    .sort((left, right) => right.tag.seen - left.tag.seen || left.epc.localeCompare(right.epc));
+  const visible = ranked.slice(0, CHART_MAX_EPCS);
+  const nowSlot = Math.floor(Date.now() / 1000);
+  const firstSlot = nowSlot - (CHART_WINDOW_SECONDS - 1);
+  let maxCell = 0;
+  for (const { tag } of visible) {
+    for (const [slot, bucket] of tag.slots || []) {
+      if (slot >= firstSlot && bucket.count > maxCell) {
+        maxCell = bucket.count;
+      }
+    }
+  }
+  const omitted = ranked.length - visible.length;
+  meta.textContent = `${omitted > 0 ? `Top ${visible.length} de ${ranked.length} EPC · ` : ''}últimos ${CHART_WINDOW_SECONDS} s · 1 columna = 1 s`;
+  const fragment = document.createDocumentFragment();
+  for (const { epc, tag } of visible) {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'heat-row';
+    const rssiText = typeof tag.rssi === 'number' ? `${tag.rssi} dBm` : 'desconocido';
+    row.title = `EPC ${epc} · ${tag.seen} lecturas · pulsa para inspeccionar`;
+    row.setAttribute('aria-label', `EPC ${epc}, ${tag.seen} lecturas, RSSI ${rssiText}. Pulsa para inspeccionar.`);
+    row.onclick = () => inspectEpc(epc);
+
+    const label = el('span', 'heat-label');
+    label.append(
+      el('b', null, epc),
+      el('small', null, tag.uri ? tag.uri.replace('urn:epc:tag:sgtin-96:', '') : 'no es SGTIN-96'));
+
+    const cells = el('span', 'heat-cells');
+    cells.setAttribute('aria-hidden', 'true');
+    for (let slot = firstSlot; slot <= nowSlot; slot += 1) {
+      const bucket = (tag.slots || new Map()).get(slot);
+      const cell = el('span', 'heat-cell');
+      if (bucket && bucket.count > 0) {
+        cell.classList.add('has-reads', rssiClass(bucket.rssi));
+        cell.style.opacity = (0.28 + 0.72 * (bucket.count / Math.max(1, maxCell))).toFixed(2);
+        const time = new Date(slot * 1000).toLocaleTimeString('es-ES', { hour12: false });
+        const cellRssi = typeof bucket.rssi === 'number' ? `${bucket.rssi} dBm` : 'RSSI desconocido';
+        cell.title = `${time} · ${bucket.count} ${bucket.count === 1 ? 'lectura' : 'lecturas'} · ${cellRssi}`;
+      }
+      cells.append(cell);
+    }
+
+    const stats = el('span', 'heat-meta');
+    stats.append(el('b', null, tag.seen), el('small', null, typeof tag.rssi === 'number' ? `${tag.rssi} dBm` : '—'));
+    row.append(label, cells, stats);
+    fragment.append(row);
+  }
+  body.replaceChildren(fragment);
+}
+
 function renderTags() {
   const body = $('rows');
   const epcs = [...state.tags.keys()].sort();
   $('tagCount').textContent = epcs.length ? `(${epcs.length})` : '';
+  renderReadsChart(epcs);
   const fragment = document.createDocumentFragment();
   for (const epc of epcs) {
     const t = state.tags.get(epc);
@@ -701,6 +798,13 @@ setInterval(() => {
   if (state.dirty) {
     state.dirty = false;
     renderTags();
+    lastChartSlot = Math.floor(now / 1000);
+  } else {
+    const currentSlot = Math.floor(now / 1000);
+    if (state.tags.size && currentSlot !== lastChartSlot) {
+      renderReadsChart([...state.tags.keys()]);
+      lastChartSlot = currentSlot;
+    }
   }
 }, 500);
 

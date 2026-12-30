@@ -129,6 +129,14 @@
       <small id="tagCount"></small>
       <button id="resetTags" class="btn btn-quiet btn-tiny" type="button">Limpiar</button>
     </div>
+    <div id="readsChart" class="reads-chart" hidden>
+      <div class="reads-chart-head">
+        <span class="reads-chart-title">Lecturas por EPC</span>
+        <small id="readsChartMeta" class="reads-chart-meta"></small>
+      </div>
+      <div id="readsChartBody" class="reads-chart-body" role="group" aria-label="Mapa temporal de lecturas por EPC"></div>
+      <p class="reads-chart-hint">Cada columna es 1 segundo (izquierda: hace 30 s · derecha: ahora); la intensidad indica lecturas y el tono, el RSSI.</p>
+    </div>
     <div id="tagsWrap">
       <table>
         <caption class="sr-only">Tags leídos, con su SGTIN-96 y la última lectura</caption>

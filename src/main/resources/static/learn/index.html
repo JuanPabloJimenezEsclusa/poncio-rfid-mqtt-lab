@@ -232,6 +232,29 @@
       <p class="muted compact">En el bridge, <code>MqttGateway.toJson()</code> llama a <code>Sgtin96.fromHex(epc).tagUri()</code>
         y añade <code>uri</code> al JSON de cada lectura. Si el EPC no es SGTIN-96, publica <code>"uri": null</code> sin romper el lote.</p>
     </div>
+    <details class="official-sources">
+      <summary>
+        <span class="sources-kicker">¿Te has quedado corto?</span>
+        <span>Fuentes oficiales</span>
+        <span class="sources-hint">GS1 · Tag Data Standard</span>
+      </summary>
+      <div class="sources-body">
+        <p class="sources-lead">Si vas a implementar o auditar SGTIN-96, empieza por la especificación; si solo quieres la idea, quédate con la norma del GTIN.</p>
+        <ul class="sources-list">
+              <li><a class="source-card" href="https://www.gs1.org/standards/epc-rfid/tds" target="_blank" rel="noopener">
+                <span class="source-kind">Especificación</span>
+                <b>GS1 EPC Tag Data Standard</b>
+                <span class="source-note">Los 96 bits, las particiones y la URI de SGTIN-96 explicados por GS1.</span>
+              </a></li>
+              <li><a class="source-card" href="https://www.gs1.org/standards/id-keys/gtin" target="_blank" rel="noopener">
+                <span class="source-kind">Norma GS1</span>
+                <b>GS1 GTIN</b>
+                <span class="source-note">Qué son el prefijo de empresa y la referencia de artículo que viajan dentro del EPC.</span>
+              </a></li>
+        </ul>
+      </div>
+    </details>
+
   </section>
 
   <!-- ===================== LLRP ===================== -->
@@ -324,6 +347,29 @@
         <code>VirtualLlrpReader.transition()</code> usando <code>RoSpecStateMachine</code>; tienes el simulador
         completo en la pestaña <button type="button" class="inline-link" data-goto="rospec">ROSpec</button>.</p>
     </div>
+    <details class="official-sources">
+      <summary>
+        <span class="sources-kicker">¿Te has quedado corto?</span>
+        <span>Fuentes oficiales</span>
+        <span class="sources-hint">EPCglobal LLRP 1.0.1</span>
+      </summary>
+      <div class="sources-body">
+        <p class="sources-lead">La referencia normativa para cabeceras, parámetros TLV/TV y el diálogo entre host y lector.</p>
+        <ul class="sources-list">
+              <li><a class="source-card" href="https://www.gs1.org/docs/epc/llrp_1_0_1-standard-20071017.pdf" target="_blank" rel="noopener">
+                <span class="source-kind">Especificación</span>
+                <b>EPCglobal LLRP 1.0.1 (PDF)</b>
+                <span class="source-note">Cabecera de 10 bytes, códigos de mensaje, TLV/TV y flujo de una sesión LLRP.</span>
+              </a></li>
+              <li><a class="source-card" href="https://www.gs1.org/standards/epc-rfid" target="_blank" rel="noopener">
+                <span class="source-kind">Marco GS1</span>
+                <b>GS1 EPC/RFID standards</b>
+                <span class="source-note">El conjunto de estándares EPCglobal donde vive LLRP junto a TDS y la interfaz aérea.</span>
+              </a></li>
+        </ul>
+      </div>
+    </details>
+
   </section>
 
   <!-- ===================== ROSPEC ===================== -->
@@ -426,6 +472,29 @@
         </div>
       </div>
     </div>
+    <details class="official-sources">
+      <summary>
+        <span class="sources-kicker">¿Te has quedado corto?</span>
+        <span>Fuentes oficiales</span>
+        <span class="sources-hint">ROSpec en LLRP 1.0.1</span>
+      </summary>
+      <div class="sources-body">
+        <p class="sources-lead">La ROSpec no es una invención del laboratorio: su árbol TLV y sus transiciones salen de aquí.</p>
+        <ul class="sources-list">
+              <li><a class="source-card" href="https://www.gs1.org/docs/epc/llrp_1_0_1-standard-20071017.pdf" target="_blank" rel="noopener">
+                <span class="source-kind">Especificación</span>
+                <b>LLRP 1.0.1 · ROSpec</b>
+                <span class="source-note">Define ROSpec, ROBoundarySpec, AISpec, ROReportSpec y los estados legales.</span>
+              </a></li>
+              <li><a class="source-card" href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab/blob/develop/src/main/java/dev/jpje/rfidmqtt/llrp/RoSpecStateMachine.java" target="_blank" rel="noopener">
+                <span class="source-kind">Código del proyecto</span>
+                <b>RoSpecStateMachine.java</b>
+                <span class="source-note">La misma tabla de transiciones que usa el lector virtual y la API de aprendizaje.</span>
+              </a></li>
+        </ul>
+      </div>
+    </details>
+
   </section>
 
   <!-- ===================== MQTT ===================== -->
@@ -534,6 +603,29 @@
         </div>
       </div>
     </div>
+    <details class="official-sources">
+      <summary>
+        <span class="sources-kicker">¿Te has quedado corto?</span>
+        <span>Fuentes oficiales</span>
+        <span class="sources-hint">OASIS MQTT 5.0 · HiveMQ</span>
+      </summary>
+      <div class="sources-body">
+        <p class="sources-lead">Para entender por qué existe cada propiedad MQTT 5 y cuándo aplicarla en el bridge.</p>
+        <ul class="sources-list">
+              <li><a class="source-card" href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html" target="_blank" rel="noopener">
+                <span class="source-kind">Especificación</span>
+                <b>MQTT Version 5.0 · OASIS</b>
+                <span class="source-note">QoS, retained, LWT, sesiones, responseTopic, correlationData y messageExpiryInterval.</span>
+              </a></li>
+              <li><a class="source-card" href="https://hivemq.github.io/hivemq-mqtt-client/" target="_blank" rel="noopener">
+                <span class="source-kind">Documentación oficial</span>
+                <b>HiveMQ MQTT Client</b>
+                <span class="source-note">El cliente Java que usa el bridge: API, propiedades MQTT 5 y opciones de conexión.</span>
+              </a></li>
+        </ul>
+      </div>
+    </details>
+
   </section>
 
   <!-- ===================== JAVA ===================== -->
@@ -628,6 +720,29 @@ public void onReads(List&lt;TagRead&gt; reads) {
       <p class="muted compact">Observa cómo un objeto Java (<code>TagRead</code>) se convierte en JSON solo en el borde MQTT.
         El núcleo RFID (<code>epc</code>, <code>llrp</code>, <code>reader</code>) no sabe nada de MQTT; el núcleo MQTT no sabe nada de bits.</p>
     </div>
+    <details class="official-sources">
+      <summary>
+        <span class="sources-kicker">¿Te has quedado corto?</span>
+        <span>Fuentes oficiales</span>
+        <span class="sources-hint">Java 27 · Spring Boot 4.2</span>
+      </summary>
+      <div class="sources-body">
+        <p class="sources-lead">Para profundizar en las APIs del JDK y en el framework que ejecutan el laboratorio.</p>
+        <ul class="sources-list">
+              <li><a class="source-card" href="https://docs.oracle.com/en/java/javase/27/docs/api/" target="_blank" rel="noopener">
+                <span class="source-kind">Documentación oficial</span>
+                <b>Java 27 API</b>
+                <span class="source-note">Hilos virtuales, sockets, records, HexFormat y el resto de la API estándar.</span>
+              </a></li>
+              <li><a class="source-card" href="https://docs.spring.io/spring-boot/4.2/index.html" target="_blank" rel="noopener">
+                <span class="source-kind">Documentación oficial</span>
+                <b>Spring Boot 4.2 Reference</b>
+                <span class="source-note">ConfigurationProperties, arranque de la aplicación y perfiles de configuración.</span>
+              </a></li>
+        </ul>
+      </div>
+    </details>
+
   </section>
 
   <!-- ===================== RETOS ===================== -->
@@ -669,6 +784,39 @@ public void onReads(List&lt;TagRead&gt; reads) {
         </ol>
       </div>
     </div>
+    <details class="official-sources">
+      <summary>
+        <span class="sources-kicker">¿Te has quedado corto?</span>
+        <span>Fuentes oficiales</span>
+        <span class="sources-hint">Repaso final</span>
+      </summary>
+      <div class="sources-body">
+        <p class="sources-lead">Si quieres preparar el test con las fuentes primarias, estas son las cuatro paradas imprescindibles.</p>
+        <ul class="sources-list">
+              <li><a class="source-card" href="https://www.gs1.org/standards/epc-rfid/tds" target="_blank" rel="noopener">
+                <span class="source-kind">Especificación</span>
+                <b>GS1 EPC Tag Data Standard</b>
+                <span class="source-note">SGTIN-96, particiones y URI GS1.</span>
+              </a></li>
+              <li><a class="source-card" href="https://www.gs1.org/docs/epc/llrp_1_0_1-standard-20071017.pdf" target="_blank" rel="noopener">
+                <span class="source-kind">Especificación</span>
+                <b>EPCglobal LLRP 1.0.1</b>
+                <span class="source-note">Tramas, TLV/TV, ROSpec y RO_ACCESS_REPORT.</span>
+              </a></li>
+              <li><a class="source-card" href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html" target="_blank" rel="noopener">
+                <span class="source-kind">Especificación</span>
+                <b>MQTT Version 5.0 · OASIS</b>
+                <span class="source-note">QoS, retained, LWT y propiedades MQTT 5.</span>
+              </a></li>
+              <li><a class="source-card" href="https://docs.oracle.com/en/java/javase/27/docs/api/" target="_blank" rel="noopener">
+                <span class="source-kind">Documentación oficial</span>
+                <b>Java 27 API</b>
+                <span class="source-note">La API estándar que usa el proyecto.</span>
+              </a></li>
+        </ul>
+      </div>
+    </details>
+
   </section>
 
 </main>
