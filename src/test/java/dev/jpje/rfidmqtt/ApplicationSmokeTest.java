@@ -32,7 +32,7 @@ class ApplicationSmokeTest {
   }
 
   @Test
-  void servesPanelLearningAndApi() throws Exception {
+  void servesPanelAndLearningPages() throws Exception {
     mvc.perform(get("/"))
         .andExpect(status().isOk());
 
@@ -45,11 +45,17 @@ class ApplicationSmokeTest {
     mvc.perform(get("/learn/index.html"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("Ruta interactiva")));
+  }
 
+  @Test
+  void servesLearningEpcApi() throws Exception {
     mvc.perform(get("/api/learning/epc/3074257BF7194E4000001A85"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.tagUri").value("urn:epc:tag:sgtin-96:3.0614141.812345.6789"));
+  }
 
+  @Test
+  void servesLabConfigApi() throws Exception {
     mvc.perform(get("/api/lab/config"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.topicRoot").value("rfid"))

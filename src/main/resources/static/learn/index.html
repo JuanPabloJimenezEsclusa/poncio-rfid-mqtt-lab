@@ -260,35 +260,42 @@
   <!-- ===================== LLRP ===================== -->
   <section class="view" id="view-llrp" data-view="llrp" aria-labelledby="h-llrp" hidden>
     <div class="lesson-head">
-      <p class="eyebrow">Lección 02 · LLRP 1.0.1</p>
+      <p class="eyebrow">Lección 02 · LLRP 2.0</p>
       <h1 id="h-llrp">LLRP en el cable</h1>
-      <p class="lead">LLRP es el protocolo binario entre el lector y el host. Aquí puedes abrir
-        tramas reales byte a byte y ver por qué cabecera, TLV y TV importan.</p>
+      <p class="lead">LLRP es el protocolo binario entre el lector y el host. El laboratorio habla
+        LLRP 2.0 (campo Version = 3): aquí puedes abrir tramas reales byte a byte, ver la negociación
+        de versión y entender por qué cabecera, TLV y TV importan.</p>
     </div>
 
     <div class="callout callout-blue">
       <strong>El lector es el servidor.</strong> En LLRP el lector escucha en TCP (puerto IANA 5084) y espera
-      al host. El host envía <code>ADD_ROSPEC</code>, <code>ENABLE_ROSPEC</code> y <code>START_ROSPEC</code>;
-      el lector responde y empieza a mandar <code>RO_ACCESS_REPORT</code>. Cada mensaje tiene una cabecera
-      de 10 bytes y un cuerpo hecho de parámetros <strong>TLV</strong> (tipo + longitud + valor) o
-      <strong>TV</strong> (tipo + valor de longitud fija).
+      al host. Al conectar, el host negocia la versión con <code>GET_SUPPORTED_VERSION</code> y
+      <code>SET_PROTOCOL_VERSION</code> (ambos con Ver = 2) y fija Ver = 3 para LLRP 2.0. Después envía
+      <code>ADD_ROSPEC</code>, <code>ENABLE_ROSPEC</code> y <code>START_ROSPEC</code>; el lector responde y
+      empieza a mandar <code>RO_ACCESS_REPORT</code>. Cada mensaje tiene una cabecera de 10 bytes y un cuerpo
+      hecho de parámetros <strong>TLV</strong> (tipo + longitud + valor) o <strong>TV</strong> (tipo + valor
+      de longitud fija).
     </div>
 
     <div class="kit">
       <h2 class="kit-title">Laboratorio · abrir una trama real <span class="badge">Java: Llrp.java · LlrpMessages.java</span></h2>
       <div class="row">
+        <button class="btn btn-sm" type="button" data-llrp-sample="supported">GET_SUPPORTED_VERSION</button>
+        <button class="btn btn-sm" type="button" data-llrp-sample="setVersion">SET_PROTOCOL_VERSION</button>
         <button class="btn btn-sm" type="button" data-llrp-sample="start">START_ROSPEC</button>
         <button class="btn btn-sm" type="button" data-llrp-sample="report">RO_ACCESS_REPORT</button>
         <button class="btn btn-sm" type="button" data-llrp-sample="add">ADD_ROSPEC</button>
+        <button class="btn btn-sm" type="button" data-llrp-sample="setReaderConfig">SET_READER_CONFIG</button>
+        <button class="btn btn-sm" type="button" data-llrp-sample="addFilter">ADD_ROSPEC + filtro</button>
         <button class="btn btn-sm btn-quiet" type="button" id="llrpClear">Vaciar y probar error</button>
       </div>
       <label class="field">
         <span>Trama LLRP en hexadecimal (puedes pegar cualquier mensaje)</span>
-        <textarea id="llrpHex" spellcheck="false" rows="3">04160000000E0000002A00000001</textarea>
+        <textarea id="llrpHex" spellcheck="false" rows="3">0C160000000E0000002A00000001</textarea>
       </label>
       <div class="row">
         <button class="btn btn-primary" id="llrpAnalyze" type="button">Analizar trama</button>
-        <span class="muted small">Cabecera: 20 hex = 10 bytes. Versión 1 = 0x0416 para START_ROSPEC.</span>
+        <span class="muted small">Cabecera: 20 hex = 10 bytes. Versión 3 = 0x0C16 para START_ROSPEC; la negociación usa temporalmente Ver = 2.</span>
       </div>
       <div id="llrpResult" class="result-box" aria-live="polite"></div>
     </div>
@@ -315,6 +322,9 @@
           <table class="data">
             <thead><tr><th>Tipo</th><th>Mensaje</th><th>Quién lo envía</th></tr></thead>
             <tbody>
+              <tr><td><code>46 / 47</code></td><td><code>GET_SUPPORTED_VERSION / SET_PROTOCOL_VERSION</code></td><td>host → lector · Ver = 2</td></tr>
+              <tr><td><code>56 / 57</code></td><td>respuestas de negociación</td><td>lector → host · Ver = 2</td></tr>
+              <tr><td><code>3 / 13</code></td><td><code>SET_READER_CONFIG / _RESPONSE</code></td><td>host ↔ lector · potencia</td></tr>
               <tr><td><code>20–25</code></td><td><code>ADD / DELETE / START / STOP / ENABLE / DISABLE_ROSPEC</code></td><td>host → lector</td></tr>
               <tr><td><code>30–35</code></td><td>respuestas <code>*_ROSPEC_RESPONSE</code></td><td>lector → host</td></tr>
               <tr><td><code>61</code></td><td><code>RO_ACCESS_REPORT</code> (lote de tags)</td><td>lector → host</td></tr>
@@ -351,20 +361,20 @@
       <summary>
         <span class="sources-kicker">¿Te has quedado corto?</span>
         <span>Fuentes oficiales</span>
-        <span class="sources-hint">EPCglobal LLRP 1.0.1</span>
+        <span class="sources-hint">GS1 LLRP 2.0</span>
       </summary>
       <div class="sources-body">
-        <p class="sources-lead">La referencia normativa para cabeceras, parámetros TLV/TV y el diálogo entre host y lector.</p>
+        <p class="sources-lead">La referencia normativa de LLRP 2.0: cabecera, negociación de versión, TLV/TV y el diálogo entre host y lector.</p>
         <ul class="sources-list">
-              <li><a class="source-card" href="https://www.gs1.org/docs/epc/llrp_1_0_1-standard-20071017.pdf" target="_blank" rel="noopener">
+              <li><a class="source-card" href="https://ref.gs1.org/standards/llrp/2.0.0/" target="_blank" rel="noopener">
                 <span class="source-kind">Especificación</span>
-                <b>EPCglobal LLRP 1.0.1 (PDF)</b>
-                <span class="source-note">Cabecera de 10 bytes, códigos de mensaje, TLV/TV y flujo de una sesión LLRP.</span>
+                <b>GS1 LLRP 2.0 (PDF)</b>
+                <span class="source-note">Versión 3 del protocolo: negociación, cabecera de 10 bytes, mensajes y TLV/TV.</span>
               </a></li>
-              <li><a class="source-card" href="https://www.gs1.org/standards/epc-rfid" target="_blank" rel="noopener">
-                <span class="source-kind">Marco GS1</span>
-                <b>GS1 EPC/RFID standards</b>
-                <span class="source-note">El conjunto de estándares EPCglobal donde vive LLRP junto a TDS y la interfaz aérea.</span>
+              <li><a class="source-card" href="https://www.gs1.org/standards/epc-rfid/epc-rfid-llrp/2-0" target="_blank" rel="noopener">
+                <span class="source-kind">Estándar GS1</span>
+                <b>GS1 LLRP 2.0</b>
+                <span class="source-note">Ficha oficial del estándar LLRP 2.0 ratificado en enero de 2021.</span>
               </a></li>
         </ul>
       </div>
@@ -375,7 +385,7 @@
   <!-- ===================== ROSPEC ===================== -->
   <section class="view" id="view-rospec" data-view="rospec" aria-labelledby="h-rospec" hidden>
     <div class="lesson-head">
-      <p class="eyebrow">Lección 03 · LLRP 1.0.1</p>
+      <p class="eyebrow">Lección 03 · LLRP 2.0</p>
       <h1 id="h-rospec">ROSpec: esquema, estados y uso</h1>
       <p class="lead">La ROSpec (<em>Reader Operation Spec</em>) es la receta completa que el host instala en el
         lector: cuándo empieza y termina, qué antenas escuchan, con qué parámetros de inventario y qué
@@ -415,7 +425,10 @@
         <p class="muted compact">Cambia el ROSpecID y observa cómo se recalcula la longitud de la cabecera LLRP,
           del TLV <code>ROSpec</code> (177) y de sus parámetros internos. La estructura es la que usa
           <code>LlrpMessages.addRoSpecBody()</code>.</p>
-        <label class="field"><span>ROSpecID</span><input id="rospecBuildId" type="number" min="1" max="4294967295" value="1"></label>
+        <div class="grid2">
+          <label class="field"><span>ROSpecID</span><input id="rospecBuildId" type="number" min="1" max="4294967295" value="1"></label>
+          <label class="field"><span>Prefijo EPC (opcional, C1G2Filter)</span><input id="rospecBuildFilter" placeholder="p. ej. E280" spellcheck="false"></label>
+        </div>
         <div class="row">
           <button class="btn btn-primary" id="rospecBuild" type="button">Generar ADD_ROSPEC</button>
           <button class="btn" id="rospecAnalyze" type="button">Abrir en el analizador LLRP</button>
@@ -465,6 +478,8 @@
             no se arranca ni se para sola: manda el host con <code>START_ROSPEC</code>/<code>STOP_ROSPEC</code>.</span></div>
           <div><b>AISpec (183)</b><span>Lista de antenas (aquí un solo <code>AntennaID = 0</code>, todas) y un
             <code>InventoryParameterSpec (186)</code> con <code>ProtocolID = 1</code> (EPCglobal C1G2).</span></div>
+          <div><b>Filtro C1G2 (331)</b><span>Opcional dentro de <code>AntennaConfiguration (222)</code> → <code>C1G2InventoryCommand (330)</code>:
+            una <code>C1G2TagInventoryMask (332)</code> con el prefijo EPC y una acción <code>334</code> para incluir solo los tags que coinciden.</span></div>
           <div><b>ROReportSpec (237)</b><span>Disparador del informe (tipo 1 = al llegar a N tags o al final de la AISpec)
             y un <code>TagReportContentSelector (238)</code> que decide qué TV viajan.</span></div>
           <div><b>Selector 0x9680</b><span>Activa ROSpecID, AntennaID, PeakRSSI, FirstSeenTimestampUTC y TagSeenCount;
@@ -476,14 +491,14 @@
       <summary>
         <span class="sources-kicker">¿Te has quedado corto?</span>
         <span>Fuentes oficiales</span>
-        <span class="sources-hint">ROSpec en LLRP 1.0.1</span>
+        <span class="sources-hint">ROSpec en LLRP 2.0</span>
       </summary>
       <div class="sources-body">
         <p class="sources-lead">La ROSpec no es una invención del laboratorio: su árbol TLV y sus transiciones salen de aquí.</p>
         <ul class="sources-list">
-              <li><a class="source-card" href="https://www.gs1.org/docs/epc/llrp_1_0_1-standard-20071017.pdf" target="_blank" rel="noopener">
+              <li><a class="source-card" href="https://ref.gs1.org/standards/llrp/2.0.0/" target="_blank" rel="noopener">
                 <span class="source-kind">Especificación</span>
-                <b>LLRP 1.0.1 · ROSpec</b>
+                <b>GS1 LLRP 2.0 · ROSpec</b>
                 <span class="source-note">Define ROSpec, ROBoundarySpec, AISpec, ROReportSpec y los estados legales.</span>
               </a></li>
               <li><a class="source-card" href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab/blob/develop/src/main/java/dev/jpje/rfidmqtt/llrp/RoSpecStateMachine.java" target="_blank" rel="noopener">
@@ -798,10 +813,10 @@ public void onReads(List&lt;TagRead&gt; reads) {
                 <b>GS1 EPC Tag Data Standard</b>
                 <span class="source-note">SGTIN-96, particiones y URI GS1.</span>
               </a></li>
-              <li><a class="source-card" href="https://www.gs1.org/docs/epc/llrp_1_0_1-standard-20071017.pdf" target="_blank" rel="noopener">
+              <li><a class="source-card" href="https://ref.gs1.org/standards/llrp/2.0.0/" target="_blank" rel="noopener">
                 <span class="source-kind">Especificación</span>
-                <b>EPCglobal LLRP 1.0.1</b>
-                <span class="source-note">Tramas, TLV/TV, ROSpec y RO_ACCESS_REPORT.</span>
+                <b>GS1 LLRP 2.0</b>
+                <span class="source-note">Negociación de versión, tramas, TLV/TV, ROSpec y RO_ACCESS_REPORT.</span>
               </a></li>
               <li><a class="source-card" href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html" target="_blank" rel="noopener">
                 <span class="source-kind">Especificación</span>

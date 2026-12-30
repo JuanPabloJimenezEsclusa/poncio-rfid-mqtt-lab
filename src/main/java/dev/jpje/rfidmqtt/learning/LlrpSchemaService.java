@@ -11,7 +11,7 @@ import dev.jpje.rfidmqtt.llrp.RoSpecState;
 import dev.jpje.rfidmqtt.llrp.RoSpecStateMachine;
 
 /**
- * Machine-readable LLRP 1.0.1 schema for the teaching tools: header, messages, ROSpec parameter
+ * Machine-readable LLRP 2.0 schema for the teaching tools: header, messages, ROSpec parameter
  * tree, TV report fields and the ROSpec state machine. No network access: pure description.
  */
 public class LlrpSchemaService {
@@ -19,6 +19,10 @@ public class LlrpSchemaService {
   private static final String HOST_TO_READER = "host → reader";
   private static final String READER_TO_HOST = "reader → host";
   private static final String ROSPEC_ID_FIELD = "ROSpecID";
+  private static final String ANTENNA_ID = "AntennaID";
+  private static final String PEAK_RSSI = "PeakRSSI";
+  private static final String FIRST_SEEN_TIMESTAMP_UTC = "FirstSeenTimestampUTC";
+  private static final String TAG_SEEN_COUNT = "TagSeenCount";
   private static final String DELETE_ROSPEC_NAME = "DELETE_ROSPEC";
 
   public record FieldSpec(String name, int bits, String encoding, String description) {
@@ -55,15 +59,6 @@ public class LlrpSchemaService {
       illegalHints = copyCommands(illegalHints);
     }
 
-    private static Map<String, List<String>> copyCommands(final Map<String, List<String>> commands) {
-      if (commands == null) {
-        return Map.of();
-      }
-      final Map<String, List<String>> copy = new LinkedHashMap<>();
-      commands.forEach((key, value) -> copy.put(key, value == null ? List.of() : List.copyOf(value)));
-      return Map.copyOf(copy);
-    }
-
     @Override
     public Map<String, List<String>> legalCommands() {
       return Map.copyOf(legalCommands);
@@ -72,6 +67,15 @@ public class LlrpSchemaService {
     @Override
     public Map<String, List<String>> illegalHints() {
       return Map.copyOf(illegalHints);
+    }
+
+    private static Map<String, List<String>> copyCommands(final Map<String, List<String>> commands) {
+      if (commands == null) {
+        return Map.of();
+      }
+      final Map<String, List<String>> copy = new LinkedHashMap<>();
+      commands.forEach((key, value) -> copy.put(key, value == null ? List.of() : List.copyOf(value)));
+      return Map.copyOf(copy);
     }
   }
 
@@ -90,10 +94,12 @@ public class LlrpSchemaService {
 
   public Schema schema() {
     return new Schema(
-        "LLRP 1.0.1",
+        "LLRP 2.0",
         header(),
         messages(),
         List.of(roSpec(), roBoundarySpec(), aiSpec(), inventoryParameterSpec(),
+            antennaConfiguration(), rfTransmitter(), c1g2InventoryCommand(), c1g2Filter(),
+            c1g2TagInventoryMask(), c1g2UnawareFilterAction(),
             roReportSpec(), tagReportContentSelector(), tagReportData(), llrpStatus()),
         reportTvFields(),
         stateMachine(),
@@ -104,7 +110,7 @@ public class LlrpSchemaService {
   private static List<FieldSpec> header() {
     return List.of(
         new FieldSpec("Reserved", 3, "u3", "Debe viajar a cero"),
-        new FieldSpec("Version", 3, "u3", "Versión LLRP; 1 = LLRP 1.0.1"),
+        new FieldSpec("Version", 3, "u3", "Versión LLRP; 3 = LLRP 2.0, 2 = negociación, 1 = sesión inicial"),
         new FieldSpec("MessageType", 10, "u10", "Identifica el mensaje (20 = ADD_ROSPEC, 61 = RO_ACCESS_REPORT...)"),
         new FieldSpec("Length", 32, "u32", "Bytes totales del mensaje, cabecera incluida"),
         new FieldSpec("MessageId", 32, "u32", "Casa cada petición con su respuesta; 0 en mensajes no solicitados"));
@@ -112,6 +118,20 @@ public class LlrpSchemaService {
 
   private static List<MessageSpec> messages() {
     final List<MessageSpec> out = new ArrayList<>();
+    out.add(new MessageSpec(GET_SUPPORTED_VERSION, "GET_SUPPORTED_VERSION", HOST_TO_READER,
+        "Descubre la máxima versión LLRP del lector; viaja con Ver=2 antes de negociar", null));
+    out.add(new MessageSpec(GET_SUPPORTED_VERSION_RESPONSE, "GET_SUPPORTED_VERSION_RESPONSE", READER_TO_HOST,
+        "CurrentVersion + SupportedVersion + LLRPStatus; también con Ver=2 antes de negociar",
+        GET_SUPPORTED_VERSION));
+    out.add(new MessageSpec(SET_PROTOCOL_VERSION, "SET_PROTOCOL_VERSION", HOST_TO_READER,
+        "Fija la versión negociada de la conexión (ProtocolVersion u8 = 3 para LLRP 2.0); siempre Ver=2",
+        null));
+    out.add(new MessageSpec(SET_PROTOCOL_VERSION_RESPONSE, "SET_PROTOCOL_VERSION_RESPONSE", READER_TO_HOST,
+        "LLRPStatus de SET_PROTOCOL_VERSION; siempre Ver=2", SET_PROTOCOL_VERSION));
+    out.add(new MessageSpec(SET_READER_CONFIG, "SET_READER_CONFIG", HOST_TO_READER,
+        "Configura el lector: ResetToFactoryDefault + AntennaConfiguration/RFTransmitter (potencia)", null));
+    out.add(new MessageSpec(SET_READER_CONFIG_RESPONSE, "SET_READER_CONFIG_RESPONSE", READER_TO_HOST,
+        "LLRPStatus de SET_READER_CONFIG", SET_READER_CONFIG));
     out.add(new MessageSpec(CLOSE_CONNECTION_RESPONSE, "CLOSE_CONNECTION_RESPONSE", READER_TO_HOST,
         "Respuesta a CLOSE_CONNECTION con LLRPStatus", CLOSE_CONNECTION));
     out.add(new MessageSpec(CLOSE_CONNECTION, "CLOSE_CONNECTION", HOST_TO_READER,
@@ -157,10 +177,10 @@ public class LlrpSchemaService {
     return List.of(
         new TvSpec(TV_EPC_96, "EPC-96", 12, "EPC de 96 bits del tag leído"),
         new TvSpec(TV_ROSPEC_ID, ROSPEC_ID_FIELD, 4, "ROSpec que produjo la lectura"),
-        new TvSpec(TV_ANTENNA_ID, "AntennaID", 2, "Antena que vio el tag (1..N)"),
-        new TvSpec(TV_PEAK_RSSI, "PeakRSSI", 1, "Potencia de señal en dBm (entero con signo)"),
-        new TvSpec(TV_FIRST_SEEN_UTC, "FirstSeenTimestampUTC", 8, "Primera vez visto en microsegundos UTC"),
-        new TvSpec(TV_TAG_SEEN_COUNT, "TagSeenCount", 2, "Veces visto el tag en la ronda"));
+        new TvSpec(TV_ANTENNA_ID, ANTENNA_ID, 2, "Antena que vio el tag (1..N)"),
+        new TvSpec(TV_PEAK_RSSI, PEAK_RSSI, 1, "Potencia de señal en dBm (entero con signo)"),
+        new TvSpec(TV_FIRST_SEEN_UTC, FIRST_SEEN_TIMESTAMP_UTC, 8, "Primera vez visto en microsegundos UTC"),
+        new TvSpec(TV_TAG_SEEN_COUNT, TAG_SEEN_COUNT, 2, "Veces visto el tag en la ronda"));
   }
 
   private static ParamSpec roSpec() {
@@ -217,7 +237,56 @@ public class LlrpSchemaService {
         List.of(
             new FieldSpec("InventoryParameterSpecID", 16, "u16", "ID local del conjunto de parámetros"),
             new FieldSpec("ProtocolID", 8, "u8", "1 = EPCglobal Class-1 Gen-2 (C1G2), 2 = ISO 18000-6B")),
+        List.of(antennaConfiguration()));
+  }
+
+  private static ParamSpec antennaConfiguration() {
+    return new ParamSpec(P_ANTENNA_CONFIGURATION, "AntennaConfiguration", "TLV",
+        "Configuración de una antena (AntennaID 0 = todas). En la ROSpec puede llevar el comando de inventario C1G2.",
+        List.of(new FieldSpec(ANTENNA_ID, 16, "u16", "1..N; 0 aplica a todas las antenas")),
+        List.of(rfTransmitter(), c1g2InventoryCommand()));
+  }
+
+  private static ParamSpec rfTransmitter() {
+    return new ParamSpec(P_RF_TRANSMITTER, "RFTransmitter", "TLV",
+        "Potencia y canal de transmisión de la antena.",
+        List.of(
+            new FieldSpec("HopTableID", 16, "u16", "Tabla de saltos de frecuencia"),
+            new FieldSpec("ChannelIndex", 16, "u16", "Canal fijo cuando aplica"),
+            new FieldSpec("TransmitPower", 16, "u16",
+                "Índice en la tabla de potencia; el laboratorio usa el valor dBm (0..33) como tabla simplificada")),
         List.of());
+  }
+
+  private static ParamSpec c1g2InventoryCommand() {
+    return new ParamSpec(P_C1G2_INVENTORY_COMMAND, "C1G2InventoryCommand", "TLV",
+        "Comando de inventario Gen2: filtros Select opcionales.",
+        List.of(new FieldSpec("TagInventoryStateAware", 8, "u8", "0 = el lector gestiona los estados del tag")),
+        List.of(c1g2Filter()));
+  }
+
+  private static ParamSpec c1g2Filter() {
+    return new ParamSpec(P_C1G2_FILTER, "C1G2Filter", "TLV",
+        "Filtro Select (C1G2Filter) que decide qué tags participan en el inventario.",
+        List.of(new FieldSpec("T", 2, "u2", "0 = sin truncar, 1 = no truncar, 2 = truncar")),
+        List.of(c1g2TagInventoryMask(), c1g2UnawareFilterAction()));
+  }
+
+  private static ParamSpec c1g2TagInventoryMask() {
+    return new ParamSpec(P_C1G2_TAG_INVENTORY_MASK, "C1G2TagInventoryMask", "TLV",
+        "Máscara del filtro: banco de memoria, puntero, número de bits y patrón.",
+        List.of(
+            new FieldSpec("MB", 2, "u2", "1 = EPC, 2 = TID, 3 = User; el laboratorio soporta MB=1 y Pointer=0"),
+            new FieldSpec("Pointer", 16, "u16", "Primer bit de la memoria que se compara"),
+            new FieldSpec("MaskBitCount", 16, "u16", "Bits de máscara; el prefijo EPC usa 4 bits por nibble"),
+            new FieldSpec("TagMask", 0, "bits", "Patrón a comparar (prefijo EPC)")),
+        List.of());
+  }
+
+  private static ParamSpec c1g2UnawareFilterAction() {
+    return new ParamSpec(P_C1G2_TAG_INVENTORY_STATE_UNAWARE_FILTER_ACTION,
+        "C1G2TagInventoryStateUnawareFilterAction", "TLV",
+        "Acción del filtro: 0 = incluir los tags que coinciden y excluir los demás.", List.of(), List.of());
   }
 
   private static ParamSpec roReportSpec() {
@@ -235,10 +304,10 @@ public class LlrpSchemaService {
         "Máscara de bits que decide qué campos opcionales viajan en TagReportData.",
         List.of(
             new FieldSpec(ROSPEC_ID_FIELD, 1, "bit 0x1000", "Incluye el TV ROSpecID en el informe"),
-            new FieldSpec("AntennaID", 1, "bit 0x0800", "Incluye AntennaID (el laboratorio usa 0x1000|0x0400|0x0200|0x0080)"),
-            new FieldSpec("PeakRSSI", 1, "bit 0x0400", "Incluye PeakRSSI"),
-            new FieldSpec("FirstSeenTimestampUTC", 1, "bit 0x0200", "Incluye la primera vez visto"),
-            new FieldSpec("TagSeenCount", 1, "bit 0x0080", "Incluye el contador de veces visto")),
+            new FieldSpec(ANTENNA_ID, 1, "bit 0x0800", "Incluye AntennaID (el laboratorio usa 0x1000|0x0400|0x0200|0x0080)"),
+            new FieldSpec(PEAK_RSSI, 1, "bit 0x0400", "Incluye PeakRSSI"),
+            new FieldSpec(FIRST_SEEN_TIMESTAMP_UTC, 1, "bit 0x0200", "Incluye la primera vez visto"),
+            new FieldSpec(TAG_SEEN_COUNT, 1, "bit 0x0080", "Incluye el contador de veces visto")),
         List.of());
   }
 
@@ -260,7 +329,8 @@ public class LlrpSchemaService {
     return new ParamSpec(P_LLRP_STATUS, "LLRPStatus", "TLV",
         "Resultado de una petición: código y texto opcional.",
         List.of(
-            new FieldSpec("StatusCode", 16, "u16", "0 = M_Success, 101 = M_FieldError, 108 = M_UnsupportedMessage"),
+            new FieldSpec("StatusCode", 16, "u16",
+                "0 = M_Success, 101 = M_FieldError, 109 = M_UnsupportedMessage, 110 = M_UnsupportedVersion, 112 = M_UnexpectedMessage"),
             new FieldSpec("ErrorDescription", 16, "u16 + UTF-8", "Longitud y texto de error")),
         List.of());
   }

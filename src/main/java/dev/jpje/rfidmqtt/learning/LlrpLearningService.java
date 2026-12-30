@@ -11,13 +11,19 @@ import java.util.Set;
 
 /**
  * Decodes an LLRP frame into its header fields and TLV/TV parameter tree so a human
- * can compare the bytes on the wire with the tables of the LLRP 1.0.1 specification.
+ * can compare the bytes on the wire with the tables of the LLRP 2.0 specification.
  */
 public class LlrpLearningService {
 
   private static final HexFormat HEX = HexFormat.of().withUpperCase();
 
   private static final Map<Integer, String> MESSAGE_NAMES = Map.ofEntries(
+      Map.entry(GET_SUPPORTED_VERSION, "GET_SUPPORTED_VERSION"),
+      Map.entry(GET_SUPPORTED_VERSION_RESPONSE, "GET_SUPPORTED_VERSION_RESPONSE"),
+      Map.entry(SET_PROTOCOL_VERSION, "SET_PROTOCOL_VERSION"),
+      Map.entry(SET_PROTOCOL_VERSION_RESPONSE, "SET_PROTOCOL_VERSION_RESPONSE"),
+      Map.entry(SET_READER_CONFIG, "SET_READER_CONFIG"),
+      Map.entry(SET_READER_CONFIG_RESPONSE, "SET_READER_CONFIG_RESPONSE"),
       Map.entry(CLOSE_CONNECTION_RESPONSE, "CLOSE_CONNECTION_RESPONSE"),
       Map.entry(CLOSE_CONNECTION, "CLOSE_CONNECTION"),
       Map.entry(ADD_ROSPEC, "ADD_ROSPEC"),
@@ -47,17 +53,26 @@ public class LlrpLearningService {
       Map.entry(P_AISPEC, "AISpec"),
       Map.entry(P_AISPEC_STOP_TRIGGER, "AISpecStopTrigger"),
       Map.entry(P_INVENTORY_PARAMETER_SPEC, "InventoryParameterSpec"),
+      Map.entry(P_ANTENNA_CONFIGURATION, "AntennaConfiguration"),
+      Map.entry(P_RF_TRANSMITTER, "RFTransmitter"),
       Map.entry(P_RO_REPORT_SPEC, "ROReportSpec"),
       Map.entry(P_TAG_REPORT_CONTENT_SELECTOR, "TagReportContentSelector"),
       Map.entry(P_TAG_REPORT_DATA, "TagReportData"),
       Map.entry(P_EPC_DATA, "EPCData"),
       Map.entry(P_READER_EVENT_NOTIFICATION_DATA, "ReaderEventNotificationData"),
       Map.entry(P_CONNECTION_ATTEMPT_EVENT, "ConnectionAttemptEvent"),
-      Map.entry(P_LLRP_STATUS, "LLRPStatus"));
+      Map.entry(P_LLRP_STATUS, "LLRPStatus"),
+      Map.entry(P_C1G2_INVENTORY_COMMAND, "C1G2InventoryCommand"),
+      Map.entry(P_C1G2_FILTER, "C1G2Filter"),
+      Map.entry(P_C1G2_TAG_INVENTORY_MASK, "C1G2TagInventoryMask"),
+      Map.entry(P_C1G2_TAG_INVENTORY_STATE_UNAWARE_FILTER_ACTION,
+          "C1G2TagInventoryStateUnawareFilterAction"));
 
   private static final Set<Integer> CONTAINERS = Set.of(
       P_ROSPEC, P_RO_BOUNDARY_SPEC, P_AISPEC, P_RO_REPORT_SPEC,
-      P_TAG_REPORT_DATA, P_READER_EVENT_NOTIFICATION_DATA);
+      P_TAG_REPORT_DATA, P_READER_EVENT_NOTIFICATION_DATA,
+      P_INVENTORY_PARAMETER_SPEC, P_ANTENNA_CONFIGURATION,
+      P_C1G2_INVENTORY_COMMAND, P_C1G2_FILTER);
 
   private static final Set<Integer> ROSPEC_ID_MESSAGES = Set.of(
       DELETE_ROSPEC, START_ROSPEC, STOP_ROSPEC, ENABLE_ROSPEC, DISABLE_ROSPEC);
@@ -132,29 +147,17 @@ public class LlrpLearningService {
     final int id = (int) u32(raw, 6);
     final int actual = raw.length;
     final List<String> warnings = new ArrayList<>();
-    final boolean versionValid = version == VERSION;
+    final boolean versionValid = isValidVersionForMessage(version, type);
     final boolean lengthValid = declared == actual && declared >= HEADER_LEN && declared <= MAX_MESSAGE_LEN;
     if (!versionValid) {
-      warnings.add("Versión LLRP " + version + "; este laboratorio implementa la versión " + VERSION);
+      warnings.add("Versión LLRP " + version + " no válida para " + messageName(type)
+          + "; la negociación usa la versión " + NEGOTIATION_VERSION + " y LLRP 2.0 usa la versión " + VERSION);
     }
     if (!lengthValid) {
       warnings.add("La longitud declarada (" + declared + ") no coincide con los bytes recibidos (" + actual + ")");
     }
 
-    final String headerBits = "%16s".formatted(Integer.toBinaryString(first & 0xFFFF)).replace(' ', '0')
-      + "%32s".formatted(Long.toBinaryString(u32(raw, 2))).replace(' ', '0')
-      + "%32s".formatted(Long.toBinaryString(u32(raw, 6))).replace(' ', '0');
-    final List<HeaderField> header = List.of(
-        new HeaderField("Reservado", 0, 3, headerBits.substring(0, 3),
-            String.valueOf(Integer.parseInt(headerBits.substring(0, 3), 2)), "Debe viajar a cero"),
-        new HeaderField("Versión", 3, 6, headerBits.substring(3, 6), String.valueOf(version),
-            "Versión del protocolo; 1 = LLRP 1.0.1"),
-        new HeaderField("Tipo", 6, 16, headerBits.substring(6, 16), String.valueOf(type),
-            messageName(type)),
-        new HeaderField("Longitud", 16, 48, headerBits.substring(16, 48), String.valueOf(declared),
-            "Bytes totales, cabecera incluida"),
-        new HeaderField("Message ID", 48, 80, headerBits.substring(48, 80), String.valueOf(id),
-            "Casa cada petición con su respuesta"));
+    final List<HeaderField> header = headerFields(raw, first, version, type, declared, id);
     final byte[] body = actual > HEADER_LEN ? Arrays.copyOfRange(raw, HEADER_LEN, actual) : new byte[0];
     final List<Parameter> parameters = explainBody(type, body, warnings);
     return new LlrpExplanation(rawHex, HEX.formatHex(raw), version, type, messageName(type), id,
@@ -162,20 +165,77 @@ public class LlrpLearningService {
         HEX.formatHex(body), parameters, warnings);
   }
 
+  private static List<HeaderField> headerFields(final byte[] raw, final int first, final int version,
+                                                final int type, final long declared, final int id) {
+    final String headerBits = "%16s".formatted(Integer.toBinaryString(first & 0xFFFF)).replace(' ', '0')
+        + "%32s".formatted(Long.toBinaryString(u32(raw, 2))).replace(' ', '0')
+        + "%32s".formatted(Long.toBinaryString(u32(raw, 6))).replace(' ', '0');
+    return List.of(
+        new HeaderField("Reservado", 0, 3, headerBits.substring(0, 3),
+            String.valueOf(Integer.parseInt(headerBits.substring(0, 3), 2)), "Debe viajar a cero"),
+        new HeaderField("Versión", 3, 6, headerBits.substring(3, 6), String.valueOf(version),
+            "Versión del protocolo; 3 = LLRP 2.0, 2 = negociación, 1 = sesión inicial"),
+        new HeaderField("Tipo", 6, 16, headerBits.substring(6, 16), String.valueOf(type),
+            messageName(type)),
+        new HeaderField("Longitud", 16, 48, headerBits.substring(16, 48), String.valueOf(declared),
+            "Bytes totales, cabecera incluida"),
+        new HeaderField("Message ID", 48, 80, headerBits.substring(48, 80), String.valueOf(id),
+            "Casa cada petición con su respuesta"));
+  }
+
   private static List<Parameter> explainBody(final int messageType, final byte[] body, final List<String> warnings) {
     if (body.length == 0) {
       return List.of();
     }
+    if (messageType == SET_READER_CONFIG) {
+      return explainSetReaderConfig(body, warnings);
+    }
+    if (messageType == SET_PROTOCOL_VERSION) {
+      return List.of(new Parameter("U8", 0, "ProtocolVersion", 0, 1,
+          HEX.formatHex(Arrays.copyOf(body, 1)), String.valueOf(body[0] & 0xFF), List.of()));
+    }
+    if (messageType == GET_SUPPORTED_VERSION_RESPONSE) {
+      return explainSupportedVersionResponse(body, warnings);
+    }
     if (ROSPEC_ID_MESSAGES.contains(messageType)) {
-      if (body.length < 4) {
-        warnings.add("El cuerpo de este mensaje debería contener un ROSpecID de 4 bytes");
-        return List.of();
-      }
-      final long roSpecId = u32(body, 0);
-      return List.of(new Parameter("U32", 0, "ROSpecID", 0, 4, HEX.formatHex(Arrays.copyOf(body, 4)),
-          String.valueOf(roSpecId), List.of()));
+      return explainRoSpecId(body, warnings);
     }
     return parseMixed(body, 0, body.length, 0, warnings);
+  }
+
+  private static List<Parameter> explainSetReaderConfig(final byte[] body, final List<String> warnings) {
+    final List<Parameter> out = new ArrayList<>();
+    out.add(new Parameter("U8", 0, "ResetToFactoryDefault", 0, 1,
+        HEX.formatHex(Arrays.copyOf(body, 1)), String.valueOf((body[0] & 0x80) != 0), List.of()));
+    out.addAll(parseMixed(body, 1, body.length, 0, warnings));
+    return out;
+  }
+
+  private static List<Parameter> explainSupportedVersionResponse(final byte[] body,
+                                                                 final List<String> warnings) {
+    if (body.length < 2) {
+      warnings.add("GET_SUPPORTED_VERSION_RESPONSE necesita CurrentVersion y SupportedVersion");
+      return List.of();
+    }
+    final List<Parameter> out = new ArrayList<>();
+    out.add(new Parameter("U8", 0, "CurrentVersion", 0, 1,
+        HEX.formatHex(Arrays.copyOfRange(body, 0, 1)), String.valueOf(body[0] & 0xFF), List.of()));
+    out.add(new Parameter("U8", 0, "SupportedVersion", 1, 1,
+        HEX.formatHex(Arrays.copyOfRange(body, 1, 2)), String.valueOf(body[1] & 0xFF), List.of()));
+    if (body.length > 2) {
+      out.addAll(parseMixed(body, 2, body.length, 0, warnings));
+    }
+    return out;
+  }
+
+  private static List<Parameter> explainRoSpecId(final byte[] body, final List<String> warnings) {
+    if (body.length < 4) {
+      warnings.add("El cuerpo de este mensaje debería contener un ROSpecID de 4 bytes");
+      return List.of();
+    }
+    final long roSpecId = u32(body, 0);
+    return List.of(new Parameter("U32", 0, "ROSpecID", 0, 4, HEX.formatHex(Arrays.copyOf(body, 4)),
+        String.valueOf(roSpecId), List.of()));
   }
 
   private static List<Parameter> parseMixed(final byte[] data, final int from, final int to, final int depth, final List<String> warnings) {
@@ -235,6 +295,10 @@ public class LlrpLearningService {
     final int start = switch (type) {
       case P_ROSPEC -> 6; // ROSpecID(4) + Priority(1) + CurrentState(1)
       case P_AISPEC -> value.length >= 2 ? 2 + 2 * u16(value, 0) : value.length;
+      case P_INVENTORY_PARAMETER_SPEC -> 3; // InventoryParameterSpecID(2) + ProtocolID(1)
+      case P_ANTENNA_CONFIGURATION -> 2; // AntennaID(2)
+      case P_C1G2_INVENTORY_COMMAND -> 1; // TagInventoryStateAware/reserved
+      case P_C1G2_FILTER -> 1; // T/reserved
       case P_RO_REPORT_SPEC -> 3; // ROReportTrigger(1) + N(2)
       default -> 0;
     };
@@ -257,20 +321,43 @@ public class LlrpLearningService {
   }
 
   private static String summarizeTlv(final int type, final byte[] value) {
-    if (type == P_LLRP_STATUS && value.length >= 4) {
-      final int code = u16(value, 0);
-      final int textLen = u16(value, 2);
-      final String text = new String(value, 4, Math.clamp((long) value.length - 4, 0, textLen),
-          java.nio.charset.StandardCharsets.UTF_8);
-      return "LLRPStatus = " + code + (text.isEmpty() ? "" : " (" + text + ")");
+    return switch (type) {
+      case P_LLRP_STATUS -> summarizeLlrpStatus(value);
+      case P_EPC_DATA -> value.length >= 2 ? "Bits EPC = " + u16(value, 0) : "";
+      case P_ROSPEC -> value.length >= 4 ? "ROSpecID = " + u32(value, 0) : "";
+      case P_ANTENNA_CONFIGURATION -> value.length >= 2 ? "Antena = " + u16(value, 0) : "";
+      case P_RF_TRANSMITTER -> summarizeRfTransmitter(value);
+      case P_C1G2_TAG_INVENTORY_MASK -> summarizeInventoryMask(value);
+      case P_C1G2_TAG_INVENTORY_STATE_UNAWARE_FILTER_ACTION -> value.length >= 1 ? "Action = " + (value[0] & 0xFF) : "";
+      default -> "";
+    };
+  }
+
+  private static String summarizeLlrpStatus(final byte[] value) {
+    if (value.length < 4) {
+      return "";
     }
-    if (type == P_EPC_DATA && value.length >= 2) {
-      return "Bits EPC = " + u16(value, 0);
+    final int code = u16(value, 0);
+    final int textLen = u16(value, 2);
+    final String text = new String(value, 4, Math.clamp((long) value.length - 4, 0, textLen),
+        java.nio.charset.StandardCharsets.UTF_8);
+    return "LLRPStatus = " + code + (text.isEmpty() ? "" : " (" + text + ")");
+  }
+
+  private static String summarizeRfTransmitter(final byte[] value) {
+    if (value.length < 6) {
+      return "";
     }
-    if (type == P_ROSPEC && value.length >= 4) {
-      return "ROSpecID = " + u32(value, 0);
+    return "TransmitPower = " + u16(value, 4) + " · HopTable = " + u16(value, 0)
+        + " · Channel = " + u16(value, 2);
+  }
+
+  private static String summarizeInventoryMask(final byte[] value) {
+    if (value.length < 5) {
+      return "";
     }
-    return "";
+    return "MB = " + ((value[0] >> 6) & 0x3) + " · Pointer = " + u16(value, 1)
+        + " · bits = " + u16(value, 3) + " · mask = " + HEX.formatHex(Arrays.copyOfRange(value, 5, value.length));
   }
 
   private static String messageName(final int type) {

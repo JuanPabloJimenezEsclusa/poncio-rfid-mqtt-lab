@@ -5,26 +5,41 @@
   const { mk } = window.Learning;
   const HEADER_LEN = 10;
   const MESSAGE_NAMES = {
-    4: 'CLOSE_CONNECTION_RESPONSE', 14: 'CLOSE_CONNECTION', 20: 'ADD_ROSPEC', 21: 'DELETE_ROSPEC',
-    22: 'START_ROSPEC', 23: 'STOP_ROSPEC', 24: 'ENABLE_ROSPEC', 30: 'ADD_ROSPEC_RESPONSE',
+    3: 'SET_READER_CONFIG', 4: 'CLOSE_CONNECTION_RESPONSE', 13: 'SET_READER_CONFIG_RESPONSE',
+    14: 'CLOSE_CONNECTION', 20: 'ADD_ROSPEC', 21: 'DELETE_ROSPEC',
+    22: 'START_ROSPEC', 23: 'STOP_ROSPEC', 24: 'ENABLE_ROSPEC', 25: 'DISABLE_ROSPEC', 30: 'ADD_ROSPEC_RESPONSE',
     31: 'DELETE_ROSPEC_RESPONSE', 32: 'START_ROSPEC_RESPONSE', 33: 'STOP_ROSPEC_RESPONSE',
-    34: 'ENABLE_ROSPEC_RESPONSE', 61: 'RO_ACCESS_REPORT', 62: 'KEEPALIVE',
+    34: 'ENABLE_ROSPEC_RESPONSE', 35: 'DISABLE_ROSPEC_RESPONSE', 46: 'GET_SUPPORTED_VERSION',
+    47: 'SET_PROTOCOL_VERSION', 56: 'GET_SUPPORTED_VERSION_RESPONSE',
+    57: 'SET_PROTOCOL_VERSION_RESPONSE', 61: 'RO_ACCESS_REPORT', 62: 'KEEPALIVE',
     63: 'READER_EVENT_NOTIFICATION', 72: 'KEEPALIVE_ACK', 100: 'ERROR_MESSAGE',
   };
   const PARAM_NAMES = {
     128: 'UTCTimestamp', 177: 'ROSpec', 178: 'ROBoundarySpec', 179: 'ROSpecStartTrigger',
     182: 'ROSpecStopTrigger', 183: 'AISpec', 184: 'AISpecStopTrigger',
-    186: 'InventoryParameterSpec', 237: 'ROReportSpec', 238: 'TagReportContentSelector',
-    240: 'TagReportData', 241: 'EPCData', 246: 'ReaderEventNotificationData',
-    256: 'ConnectionAttemptEvent', 287: 'LLRPStatus',
+    186: 'InventoryParameterSpec', 222: 'AntennaConfiguration', 224: 'RFTransmitter',
+    237: 'ROReportSpec', 238: 'TagReportContentSelector', 240: 'TagReportData',
+    241: 'EPCData', 246: 'ReaderEventNotificationData', 256: 'ConnectionAttemptEvent',
+    287: 'LLRPStatus', 330: 'C1G2InventoryCommand', 331: 'C1G2Filter',
+    332: 'C1G2TagInventoryMask', 334: 'C1G2TagInventoryStateUnawareFilterAction',
   };
-  const CONTAINERS = new Set([177, 178, 183, 237, 240, 246]);
-  const ROSPEC_COMMANDS = new Set([21, 22, 23, 24]);
+  const CONTAINERS = new Set([177, 178, 183, 186, 222, 237, 240, 246, 330, 331]);
+  const ROSPEC_COMMANDS = new Set([21, 22, 23, 24, 25]);
   const TV_LENGTHS = { 1: 2, 2: 8, 6: 1, 8: 2, 9: 4, 13: 12 };
   const TV_NAMES = {
     1: 'AntennaID', 2: 'FirstSeenTimestampUTC', 6: 'PeakRSSI', 8: 'TagSeenCount',
     9: 'ROSpecID', 13: 'EPC-96',
   };
+
+  function versionValidForMessage(version, type) {
+    if (type === 47 || type === 57) {
+      return version === 2;
+    }
+    if (type === 46 || type === 56) {
+      return version === 2 || version === 3;
+    }
+    return version === 1 || version === 3;
+  }
 
   const hexOf = (bytes) => Array.from(bytes, (b) => (b & 0xFF).toString(16).toUpperCase().padStart(2, '0')).join('');
   const u16 = (data, p) => ((data[p] & 0xFF) << 8) | (data[p + 1] & 0xFF);
@@ -55,10 +70,10 @@
     const messageId = u32(data, 6);
     const actualLength = data.length;
     const warnings = [];
-    const versionValid = version === 1;
+    const versionValid = versionValidForMessage(version, type);
     const lengthValid = length === actualLength && length >= HEADER_LEN && length <= (1 << 20);
     if (!versionValid) {
-      warnings.push(`Versión LLRP ${version}; el laboratorio implementa la versión 1.`);
+      warnings.push(`Versión LLRP ${version} no válida para ${MESSAGE_NAMES[type] || `tipo ${type}`}; la negociación usa Ver = 2 y LLRP 2.0 usa Ver = 3.`);
     }
     if (!lengthValid) {
       warnings.push(`La longitud declarada (${length}) no coincide con los bytes recibidos (${actualLength}).`);
@@ -67,7 +82,7 @@
     const headerBits = headerBinary.toString(2).padStart(80, '0');
     const header = [
       ['Reservado', 0, 3, String(parseInt(headerBits.slice(0, 3), 2)), 'Debe viajar a cero'],
-      ['Versión', 3, 6, String(version), 'Versión del protocolo; 1 = LLRP 1.0.1'],
+      ['Versión', 3, 6, String(version), 'Versión del protocolo; 3 = LLRP 2.0, 2 = negociación, 1 = sesión inicial'],
       ['Tipo', 6, 16, String(type), MESSAGE_NAMES[type] || `Desconocido-${type}`],
       ['Longitud', 16, 48, String(length), 'Bytes totales, cabecera incluida'],
       ['Message ID', 48, 80, String(messageId), 'Casa cada petición con su respuesta'],
@@ -75,12 +90,40 @@
       name, startBit, endBit, binary: headerBits.slice(startBit, endBit), value, description,
     }));
     const body = data.slice(HEADER_LEN);
-    const parameters = ROSPEC_COMMANDS.has(type) && body.length
-      ? (body.length >= 4 ? [{
-        kind: 'U32', type: 0, name: 'ROSpecID', offset: 0, length: 4,
-        valueHex: hexOf(body.slice(0, 4)), summary: String(u32(body, 0)), children: [],
-      }] : [])
-      : parseMixed(body, 0, body.length, 0, warnings);
+    let parameters;
+    if (type === 3 && body.length) {
+      parameters = [{
+        kind: 'U8', type: 0, name: 'ResetToFactoryDefault', offset: 0, length: 1,
+        valueHex: hexOf(body.slice(0, 1)), summary: String((body[0] & 0x80) !== 0), children: [],
+      }, ...parseMixed(body, 1, body.length, 0, warnings)];
+    } else if (type === 47 && body.length) {
+      parameters = [{
+        kind: 'U8', type: 0, name: 'ProtocolVersion', offset: 0, length: 1,
+        valueHex: hexOf(body.slice(0, 1)), summary: String(body[0] & 0xFF), children: [],
+      }];
+    } else if (type === 56 && body.length >= 2) {
+      parameters = [
+        {
+          kind: 'U8', type: 0, name: 'CurrentVersion', offset: 0, length: 1,
+          valueHex: hexOf(body.slice(0, 1)), summary: String(body[0] & 0xFF), children: [],
+        },
+        {
+          kind: 'U8', type: 0, name: 'SupportedVersion', offset: 1, length: 1,
+          valueHex: hexOf(body.slice(1, 2)), summary: String(body[1] & 0xFF), children: [],
+        },
+        ...parseMixed(body, 2, body.length, 0, warnings),
+      ];
+    } else if (type === 56) {
+      warnings.push('GET_SUPPORTED_VERSION_RESPONSE necesita CurrentVersion y SupportedVersion.');
+      parameters = [];
+    } else {
+      parameters = ROSPEC_COMMANDS.has(type) && body.length
+        ? (body.length >= 4 ? [{
+          kind: 'U32', type: 0, name: 'ROSpecID', offset: 0, length: 4,
+          valueHex: hexOf(body.slice(0, 4)), summary: String(u32(body, 0)), children: [],
+        }] : [])
+        : parseMixed(body, 0, body.length, 0, warnings);
+    }
     if (ROSPEC_COMMANDS.has(type) && body.length < 4) {
       warnings.push('El cuerpo de este mensaje debería contener un ROSpecID de 4 bytes.');
     }
@@ -140,6 +183,12 @@
       start = 6;
     } else if (type === 183) {
       start = value.length >= 2 ? 2 + 2 * u16(value, 0) : value.length;
+    } else if (type === 186) {
+      start = 3;
+    } else if (type === 222) {
+      start = 2;
+    } else if (type === 330 || type === 331) {
+      start = 1;
     } else if (type === 237) {
       start = 3;
     }
@@ -183,6 +232,18 @@
     }
     if (type === 177 && value.length >= 4) {
       return `ROSpecID = ${u32(value, 0)}`;
+    }
+    if (type === 222 && value.length >= 2) {
+      return `Antena = ${u16(value, 0)}`;
+    }
+    if (type === 224 && value.length >= 6) {
+      return `TransmitPower = ${u16(value, 4)} · HopTable = ${u16(value, 0)} · Channel = ${u16(value, 2)}`;
+    }
+    if (type === 332 && value.length >= 5) {
+      return `MB = ${(value[0] >> 6) & 3} · Pointer = ${u16(value, 1)} · bits = ${u16(value, 3)} · mask = ${hexOf(value.slice(5))}`;
+    }
+    if (type === 334 && value.length >= 1) {
+      return `Action = ${value[0] & 0xFF}`;
     }
     return '';
   }
@@ -267,7 +328,7 @@
 
   function buildStartRoSpec(messageId, roSpecId) {
     const total = 14;
-    const first = (1 << 10) | 22;
+    const first = (3 << 10) | 22;
     const bytes = [
       (first >> 8) & 0xFF, first & 0xFF,
       (total >>> 24) & 0xFF, (total >>> 16) & 0xFF, (total >>> 8) & 0xFF, total & 0xFF,
@@ -290,9 +351,13 @@
   }
 
   const SAMPLES = {
-    start: '04160000000E0000002A00000001',
-    report: '043D000000310000000500F000278D3074257BF7194E4000001A85890000000181000386CC8200060A24181E4000880004',
-    add: '04140000004B0000000100B1004100000007000000B2001200B300050000B60009000000000000B700180001000000B80009000000000000BA000700010100ED000D01000000EE00069680',
+    supported: '082E0000000A00000001',
+    setVersion: '082F0000000B0000000203',
+    setReaderConfig: '0C030000001B000000010000DE0010000100E0000A00000000000C',
+    start: '0C160000000E0000002A00000001',
+    report: '0C3D000000310000000500F000278D3074257BF7194E4000001A85890000000181000386CC8200060A24181E4000880004',
+    add: '0C140000004B0000000100B1004100000007000000B2001200B300050000B60009000000000000B700180001000000B80009000000000000BA000700010100ED000D01000000EE00069680',
+    addFilter: '0C140000006B0000000100B1006100000007000000B2001200B300050000B60009000000000000B700380001000000B80009000000000000BA002700010100DE00200000014A001A00014B001500014C000B4000000010E280014E00050000ED000D01000000EE00069680',
   };
 
   function initLlrp() {
@@ -303,7 +368,7 @@
       });
     });
     document.getElementById('llrpClear').addEventListener('click', () => {
-      document.getElementById('llrpHex').value = '04160000000E';
+      document.getElementById('llrpHex').value = '0C160000000E';
       analyzeCurrent();
     });
     document.getElementById('llrpAnalyze').addEventListener('click', analyzeCurrent);

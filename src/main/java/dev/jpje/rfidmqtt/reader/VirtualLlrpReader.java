@@ -40,7 +40,7 @@ import org.slf4j.LoggerFactory;
  * Emulated fixed RFID reader that speaks LLRP over TCP (server side, like a real reader on port 5084).
  * It keeps a simulated "RF field" (the tags in front of the antennas). While a ROSpec is active,
  * it sends one RO_ACCESS_REPORT every report period with the tags that it "sees".
- * shortcut: one LLRP client at a time and no SET_READER_CONFIG / capabilities, enough for the lab.
+ * shortcut: one LLRP client at a time and no GET_READER_CAPABILITIES / GET_READER_CONFIG, enough for the lab.
  */
 public final class VirtualLlrpReader implements AutoCloseable {
 
@@ -58,6 +58,8 @@ public final class VirtualLlrpReader implements AutoCloseable {
   private final Map<Long, RoSpecState> roSpecs = new ConcurrentHashMap<>();
   private final AtomicLong nextSerial = new AtomicLong(1);
   private final AtomicInteger messageId = new AtomicInteger(1000);
+  private final AtomicInteger sessionVersion = new AtomicInteger(INITIAL_VERSION);
+  private final AtomicBoolean versionNegotiated = new AtomicBoolean();
   private final ScheduledExecutorService timer = Executors.newScheduledThreadPool(1);
   private Random random = new Random();
   private Scenario scenario;
@@ -126,10 +128,6 @@ public final class VirtualLlrpReader implements AutoCloseable {
   /** Called whenever the field changes, so the retained topic can tell the truth. */
   public void onChange(final IntConsumer listener) {
     onChange.set(listener);
-  }
-
-  private void changed() {
-    onChange.get().accept(field.size());
   }
 
   /** Puts n new garments (SGTIN-96, fictitious company prefix 8400000) in front of the antennas. */
@@ -215,9 +213,40 @@ public final class VirtualLlrpReader implements AutoCloseable {
         "readTid", readTid.get(), "readUser", readUser.get());
   }
 
+  @Override
+  public void close() throws IOException {
+    timer.shutdownNow();
+    if (server != null) {
+      server.close();
+    }
+  }
+
   /** EPCs currently in the field, for tests and teaching checks. */
   java.util.Set<String> fieldEpcs() {
     return java.util.Set.copyOf(field.keySet());
+  }
+
+  /** One inventory round over the whole field. Deterministic for a given seed and tick sequence. */
+  synchronized List<TagRead> readRound() {
+    tick++;
+    applyDueEvents();
+    final long now = System.currentTimeMillis() * 1000;
+    final List<TagRead> reads = new ArrayList<>();
+    for (final VirtualTag tag : field.values()) {
+      if (!epcPrefix.get().isEmpty() && !tag.epc().startsWith(epcPrefix.get())) {
+        continue; // Select: the reader ignores tags that do not match the filter
+      }
+      final TagRead read = sample(tag, now);
+      if (read != null) {
+        reads.add(read);
+      }
+    }
+    reads.sort(Comparator.comparing(TagRead::epcHex));
+    return reads;
+  }
+
+  private void changed() {
+    onChange.get().accept(field.size());
   }
 
   private static String resolveEpc(final String spec) {
@@ -244,12 +273,14 @@ public final class VirtualLlrpReader implements AutoCloseable {
     while (!server.isClosed()) {
       try (Socket socket = server.accept()) {
         socket.setTcpNoDelay(true);
+        sessionVersion.set(INITIAL_VERSION);
+        versionNegotiated.set(false);
         LOG.info("LLRP client connected from {}", socket.getRemoteSocketAddress());
         client.set(socket.getOutputStream());
         send(READER_EVENT_NOTIFICATION, LlrpMessages.readerEventConnectionSuccess());
 
         try (final DataInputStream in = new DataInputStream(new BufferedInputStream(socket.getInputStream()))) {
-          serve(in);
+          serveUntilClose(in);
         }
       } catch (EOFException | SocketException _) {
         LOG.info("LLRP client disconnected");
@@ -262,34 +293,31 @@ public final class VirtualLlrpReader implements AutoCloseable {
     }
   }
 
-  private void serve(final DataInputStream in) throws IOException {
-    while (handle(Llrp.read(in))) {
-      // keep reading until CLOSE_CONNECTION or EOF
+  private void serveUntilClose(final DataInputStream in) throws IOException {
+    Llrp.Message message = Llrp.read(in);
+    while (handle(message)) {
+      message = Llrp.read(in);
     }
   }
 
   /** Returns false when the client asks to close the connection. */
   private boolean handle(final Llrp.Message message) {
+    if (handleVersionMessage(message)) {
+      return true;
+    }
+    if (message.version() != sessionVersion.get()) {
+      replyVersion(message, ERROR_MESSAGE, M_UNSUPPORTED_VERSION,
+          "Unsupported LLRP version " + message.version(), message.version());
+      return true;
+    }
     switch (message.type()) {
-      case ADD_ROSPEC -> {
-        try {
-          final var info = LlrpMessages.inspectAddRoSpec(message.body());
-          final boolean added = roSpecs.putIfAbsent(info.roSpecId(), RoSpecStateMachine.initial()) == null;
-          reply(message, ADD_ROSPEC_RESPONSE, added ? M_SUCCESS : M_FIELD_ERROR,
-              added ? "" : "ROSpecID exists");
-        } catch (final IllegalArgumentException exception) {
-          reply(message, ADD_ROSPEC_RESPONSE, M_FIELD_ERROR, exception.getMessage());
-        }
-      }
+      case ADD_ROSPEC -> handleAddRoSpec(message);
       case ENABLE_ROSPEC -> transition(message, ENABLE_ROSPEC_RESPONSE);
       case START_ROSPEC -> transition(message, START_ROSPEC_RESPONSE);
       case STOP_ROSPEC -> transition(message, STOP_ROSPEC_RESPONSE);
       case DISABLE_ROSPEC -> transition(message, DISABLE_ROSPEC_RESPONSE);
-      case DELETE_ROSPEC -> {
-        final long id = readU32(message.body(), 0);
-        final boolean ok = id == 0 ? deleteAll() : roSpecs.remove(id) != null;
-        reply(message, DELETE_ROSPEC_RESPONSE, ok ? M_SUCCESS : M_FIELD_ERROR, ok ? "" : "Unknown ROSpecID");
-      }
+      case DELETE_ROSPEC -> handleDeleteRoSpec(message);
+      case SET_READER_CONFIG -> handleSetReaderConfig(message);
       case KEEPALIVE_ACK -> LOG.debug("KEEPALIVE_ACK");
       case CLOSE_CONNECTION -> {
         reply(message, CLOSE_CONNECTION_RESPONSE, M_SUCCESS, "");
@@ -298,6 +326,109 @@ public final class VirtualLlrpReader implements AutoCloseable {
       default -> reply(message, ERROR_MESSAGE, M_UNSUPPORTED_MESSAGE, "Unsupported message type " + message.type());
     }
     return true;
+  }
+
+  private void handleAddRoSpec(final Llrp.Message message) {
+    try {
+      final var info = LlrpMessages.inspectAddRoSpec(message.body());
+      final boolean added = roSpecs.putIfAbsent(info.roSpecId(), RoSpecStateMachine.initial()) == null;
+      if (added) {
+        filter(info.epcPrefix());
+      }
+      reply(message, ADD_ROSPEC_RESPONSE, added ? M_SUCCESS : M_FIELD_ERROR,
+          added ? "" : "ROSpecID exists");
+    } catch (final IllegalArgumentException exception) {
+      reply(message, ADD_ROSPEC_RESPONSE, M_FIELD_ERROR, exception.getMessage());
+    }
+  }
+
+  private void handleDeleteRoSpec(final Llrp.Message message) {
+    final long id = readU32(message.body(), 0);
+    final boolean ok;
+    if (id == 0) {
+      deleteAll();
+      ok = true;
+    } else {
+      ok = roSpecs.remove(id) != null;
+    }
+    if (ok && roSpecs.isEmpty()) {
+      filter("");
+    }
+    reply(message, DELETE_ROSPEC_RESPONSE, ok ? M_SUCCESS : M_FIELD_ERROR, ok ? "" : "Unknown ROSpecID");
+  }
+
+  private void handleSetReaderConfig(final Llrp.Message message) {
+    try {
+      final var config = LlrpMessages.parseSetReaderConfig(message.body());
+      for (final var antenna : config.antennas()) {
+        if (antenna.antennaId() < 0 || antenna.antennaId() > antennas) {
+          throw new IllegalArgumentException("antenna 0.." + antennas);
+        }
+      }
+      if (config.resetToFactoryDefaults()) {
+        setPower(0, DEFAULT_POWER_DBM);
+      }
+      for (final var antenna : config.antennas()) {
+        if (antenna.powerDbm() != null) {
+          setPower(antenna.antennaId(), antenna.powerDbm());
+        }
+      }
+      reply(message, SET_READER_CONFIG_RESPONSE, M_SUCCESS, "");
+    } catch (final IllegalArgumentException exception) {
+      reply(message, SET_READER_CONFIG_RESPONSE, M_FIELD_ERROR, exception.getMessage());
+    }
+  }
+
+  private boolean handleVersionMessage(final Llrp.Message message) {
+    if (message.type() == GET_SUPPORTED_VERSION) {
+      handleGetSupportedVersion(message);
+      return true;
+    }
+    if (message.type() == SET_PROTOCOL_VERSION) {
+      handleSetProtocolVersion(message);
+      return true;
+    }
+    return false;
+  }
+
+  private void handleGetSupportedVersion(final Llrp.Message message) {
+    final int replyVersion = versionNegotiated.get() ? sessionVersion.get() : NEGOTIATION_VERSION;
+    if (message.version() != replyVersion) {
+      replyVersion(message, ERROR_MESSAGE, M_UNSUPPORTED_VERSION,
+          "Unsupported LLRP version " + message.version(), message.version());
+      return;
+    }
+    sendWithVersion(GET_SUPPORTED_VERSION_RESPONSE, message.id(),
+        LlrpMessages.getSupportedVersionResponse(sessionVersion.get(), VERSION), replyVersion);
+  }
+
+  private void handleSetProtocolVersion(final Llrp.Message message) {
+    if (message.version() != NEGOTIATION_VERSION) {
+      replyVersion(message, ERROR_MESSAGE, M_UNSUPPORTED_VERSION,
+          "SET_PROTOCOL_VERSION must use version " + NEGOTIATION_VERSION, message.version());
+      return;
+    }
+    if (versionNegotiated.get()) {
+      replyVersion(message, SET_PROTOCOL_VERSION_RESPONSE, M_UNEXPECTED_MESSAGE, "", NEGOTIATION_VERSION);
+      return;
+    }
+    final int requested;
+    try {
+      requested = LlrpMessages.protocolVersion(message.body());
+    } catch (final IllegalArgumentException exception) {
+      replyVersion(message, SET_PROTOCOL_VERSION_RESPONSE, M_FIELD_ERROR, exception.getMessage(),
+          NEGOTIATION_VERSION);
+      return;
+    }
+    if (requested != VERSION) {
+      replyVersion(message, SET_PROTOCOL_VERSION_RESPONSE, M_UNSUPPORTED_VERSION, "",
+          NEGOTIATION_VERSION);
+      return;
+    }
+    sessionVersion.set(requested);
+    versionNegotiated.set(true);
+    LOG.info("LLRP protocol version negotiated: {}", requested);
+    replyVersion(message, SET_PROTOCOL_VERSION_RESPONSE, M_SUCCESS, "", NEGOTIATION_VERSION);
   }
 
   private boolean deleteAll() {
@@ -320,26 +451,12 @@ public final class VirtualLlrpReader implements AutoCloseable {
   }
 
   private void reply(final Llrp.Message request, final int type, final int status, final String text) {
-    sendWithId(type, request.id(), Llrp.llrpStatus(status, text));
+    replyVersion(request, type, status, text, sessionVersion.get());
   }
 
-  /** One inventory round over the whole field. Deterministic for a given seed and tick sequence. */
-  synchronized List<TagRead> readRound() {
-    tick++;
-    applyDueEvents();
-    final long now = System.currentTimeMillis() * 1000;
-    final List<TagRead> reads = new ArrayList<>();
-    for (final VirtualTag tag : field.values()) {
-      if (!epcPrefix.get().isEmpty() && !tag.epc().startsWith(epcPrefix.get())) {
-        continue; // Select: the reader ignores tags that do not match the filter
-      }
-      final TagRead read = sample(tag, now);
-      if (read != null) {
-        reads.add(read);
-      }
-    }
-    reads.sort(Comparator.comparing(TagRead::epcHex));
-    return reads;
+  private void replyVersion(final Llrp.Message request, final int type, final int status,
+                            final String text, final int version) {
+    sendWithVersion(type, request.id(), Llrp.llrpStatus(status, text), version);
   }
 
   private synchronized TagRead sample(final VirtualTag tag, final long now) {
@@ -390,26 +507,19 @@ public final class VirtualLlrpReader implements AutoCloseable {
   }
 
   private void send(final int type, final byte[] body) {
-    sendWithId(type, messageId.incrementAndGet(), body);
+    sendWithVersion(type, messageId.incrementAndGet(), body, sessionVersion.get());
   }
 
-  private synchronized void sendWithId(final int type, final int id, final byte[] body) {
+  private synchronized void sendWithVersion(final int type, final int id, final byte[] body,
+                                            final int version) {
     final OutputStream out = client.get();
     if (out == null) {
       return;
     }
     try {
-      Llrp.write(out, new Llrp.Message(type, id, body));
+      Llrp.write(out, new Llrp.Message(version, type, id, body));
     } catch (final IOException exception) {
       LOG.debug("Send failed: {}", exception.getMessage());
-    }
-  }
-
-  @Override
-  public void close() throws IOException {
-    timer.shutdownNow();
-    if (server != null) {
-      server.close();
     }
   }
 }

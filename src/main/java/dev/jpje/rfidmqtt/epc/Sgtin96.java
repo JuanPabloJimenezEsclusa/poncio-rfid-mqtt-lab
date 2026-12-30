@@ -12,16 +12,6 @@ public record Sgtin96(int filter, int partition, long companyPrefix, long itemRe
   // partition -> {company bits, company digits}; item bits = 44 - company bits
   private static final int[][] PARTITIONS = {{40, 12}, {37, 11}, {34, 10}, {30, 9}, {27, 8}, {24, 7}, {20, 6}};
 
-  /** Bits used by the company prefix in a given partition (0..6). */
-  public static int companyPrefixBits(final int partition) {
-    return PARTITIONS[partition][0];
-  }
-
-  /** Decimal digits of the company prefix in a given partition (0..6). */
-  public static int companyPrefixDigits(final int partition) {
-    return PARTITIONS[partition][1];
-  }
-
   public Sgtin96 {
     if (filter < 0 || filter > 7 || partition < 0 || partition > 6) {
       throw new IllegalArgumentException("filter 0..7 and partition 0..6");
@@ -30,6 +20,16 @@ public record Sgtin96(int filter, int partition, long companyPrefix, long itemRe
     if (companyPrefix >= (1L << cBits) || itemReference >= (1L << (44 - cBits)) || serial >= (1L << 38) || serial < 0) {
       throw new IllegalArgumentException("Field overflow for partition " + partition);
     }
+  }
+
+  /** Bits used by the company prefix in a given partition (0..6). */
+  public static int companyPrefixBits(final int partition) {
+    return PARTITIONS[partition][0];
+  }
+
+  /** Decimal digits of the company prefix in a given partition (0..6). */
+  public static int companyPrefixDigits(final int partition) {
+    return PARTITIONS[partition][1];
   }
 
   public String toHex() {
@@ -66,11 +66,6 @@ public record Sgtin96(int filter, int partition, long companyPrefix, long itemRe
         pad(companyPrefix, cDigits), pad(itemReference, 13 - cDigits), serial);
   }
 
-  private static String pad(final long value, final int digits) {
-    final String text = Long.toString(value);
-    return "0".repeat(Math.max(0, digits - text.length())) + text;
-  }
-
   /** Parses "filter.CompanyPrefix.ItemReference.Serial"; the partition follows from the prefix length. */
   public static Sgtin96 parse(final String spec) {
     final String[] parts = spec.trim().split("\\.");
@@ -88,5 +83,10 @@ public record Sgtin96(int filter, int partition, long companyPrefix, long itemRe
     }
     return new Sgtin96(Integer.parseInt(parts[0]), partition, Long.parseLong(parts[1]),
         Long.parseLong(parts[2]), Long.parseLong(parts[3]));
+  }
+
+  private static String pad(final long value, final int digits) {
+    final String text = Long.toString(value);
+    return "0".repeat(Math.max(0, digits - text.length())) + text;
   }
 }

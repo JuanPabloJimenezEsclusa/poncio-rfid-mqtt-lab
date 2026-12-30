@@ -7,7 +7,7 @@
 
 Laboratorio de **RFID** y **MQTT** con **Java** como lenguaje vinculante. Incluye:
 
-- lectores RFID **emulados** que hablan LLRP 1.0.1 de verdad por TCP;
+- lectores RFID **emulados** que hablan LLRP 2.0 por TCP (versión 3 de sesión, intercambio de versión y ROSpec);
 - un **bridge Java/Spring Boot** que traduce lecturas LLRP a MQTT 5;
 - un **panel web** que es un cliente MQTT más por WebSocket;
 - una **ruta interactiva** estática para entender EPC, LLRP y MQTT sin instalar nada;
@@ -45,7 +45,7 @@ Un lector físico se puede mezclar con los emulados cambiando configuración.
 13. [Perfiles de Docker](#13-perfiles-de-docker)
 14. [Despliegue (GitHub Pages + Render)](#14-despliegue-github-pages--render)
 15. [Pruebas](#15-pruebas)
-16. [Límites conocidos](#16-límites-conocidos)
+16. [Límites](#16-límites)
 17. [Glosario](#17-glosario)
 
 ## 1. Mapa de módulos
@@ -53,7 +53,7 @@ Un lector físico se puede mezclar con los emulados cambiando configuración.
 | Paquete / carpeta | Qué hace | Piezas |
 |---|---|---|
 | `reader` | Lector emulado: servidor TCP LLRP + campo RF simulado, potencia, filtro | `VirtualLlrpReader`, `Scenario`, `VirtualTag` |
-| `llrp` | Códec LLRP 1.0.1 escrito a mano y los mensajes que usamos | `Llrp`, `LlrpMessages`, `TagRead` |
+| `llrp` | Códec LLRP 2.0 escrito a mano y los mensajes que usamos | `Llrp`, `LlrpMessages`, `TagRead` |
 | `bridge` | Cliente LLRP (habla con el lector) + gateway MQTT 5 | `LlrpClient`, `MqttGateway` |
 | `epc` | EPC SGTIN-96 ↔ hex ↔ URI GS1 | `Sgtin96` |
 | `learning` | API didáctica que desglosa EPC y tramas LLRP para el panel y la ruta interactiva | `LearningController`, `EpcLearningService`, `LlrpLearningService` |
@@ -75,7 +75,7 @@ para `/api/lab/config` (defaults del despliegue) y `/api/learning/*` (explicacio
 | HiveMQ MQTT client | 1.4.x | MQTT 5 en el bridge |
 | mqtt.js | 5.17.x | MQTT 5 en el navegador (vendorizado, sin build) |
 | Jackson | 3.1.x (`tools.jackson`) | JSON |
-| LLRP 1.0.1 | a mano | protocolo lector↔host (no hay librería Java mantenida) |
+| LLRP 2.0 | a mano | protocolo lector↔host (no hay librería Java mantenida) |
 | Mosquitto | 2 | broker local |
 | Testcontainers | 2.0.x | broker real en los tests |
 | JUnit 5 + AssertJ + Awaitility | Spring Boot test | pruebas unitarias, de integración y esperas sin `Thread.sleep` |
@@ -312,13 +312,17 @@ lab:
 
 | Bytes | Contenido |
 |---|---|
-| 2 | 3 bits reservados, 3 bits versión (=1), 10 bits tipo |
+| 2 | 3 bits reservados, 3 bits versión (1 inicial, 2 negociación, 3 LLRP 2.0), 10 bits tipo |
 | 4 | longitud total, cabecera incluida |
 | 4 | message ID |
 | n | cuerpo: parámetros TLV / TV |
 
 TLV = tipo (10 bits) + longitud (16 bits) + valor. TV = 1 byte de cabecera + valor fijo. La longitud
 se valida (10 B...1 MB) para que un socket que escupe basura no reserve memoria sin control.
+
+Al abrir la conexión la sesión está en versión 1 (regla de LLRP 2.0). `GET_SUPPORTED_VERSION` y
+`SET_PROTOCOL_VERSION` viajan con Ver=2; cuando el lector acepta la versión 3, el resto de la sesión
+usa Ver=3.
 
 ### 9.2 ROSpec, su esquema y su ciclo de vida
 
@@ -360,6 +364,9 @@ además de `start`/`stop` para practicar las cuatro transiciones.
 
 | Tipo | Nombre | Dirección |
 |---|---|---|
+| 3 / 13 | `SET_READER_CONFIG` / `SET_READER_CONFIG_RESPONSE` | host → lector |
+| 46 / 56 | `GET_SUPPORTED_VERSION` / `_RESPONSE` (Ver=2) | host ↔ lector |
+| 47 / 57 | `SET_PROTOCOL_VERSION` / `_RESPONSE` (Ver=2) | host ↔ lector |
 | 20–25 / 30–35 | `ADD`/`DELETE`/`START`/`STOP`/`ENABLE`/`DISABLE_ROSPEC` y respuestas | host → lector |
 | 61 | `RO_ACCESS_REPORT` | lector → host |
 | 62 / 72 | `KEEPALIVE` / `KEEPALIVE_ACK` (5 s) | ambos |
@@ -396,9 +403,11 @@ El *partition* reparte los 44 bits entre prefijo de empresa y referencia de art�
   6 dBm se ven menos tags y peor. `sim {"action":"power","antenna":0,"dbm":6}`.
 - **Filtro Select** (`epcPrefix`): el lector ignora los EPC que no empiezan por el prefijo.
   `sim {"action":"filter","epcPrefix":"3036"}`.
-- **Crudo vs configurado:** en un lector real, potencia y filtro viajan en `SET_READER_CONFIG`
-  (`AntennaConfiguration`) y en la ROSpec (`C1G2Filter`). Aquí se configuran por MQTT porque el
-  subconjunto LLRP del laboratorio no los codifica todavía; ver [límites](#16-límites-conocidos).
+- **Crudo vs configurado:** el panel pide potencia y filtro por MQTT (`sim`), pero el bridge los
+  traduce a LLRP: `SET_READER_CONFIG` con `AntennaConfiguration`/`RFTransmitter` para la potencia y
+  una ROSpec con `C1G2InventoryCommand`/`C1G2Filter`/`C1G2TagInventoryMask` para el Select. El
+  `TransmitPower` del laboratorio usa el valor en dBm (0..33) como tabla de potencia simplificada; el
+  filtro soporta memoria EPC (`MB=1`), `Pointer=0` y prefijos alineados a nibbles.
 
 ## 10. Ruta didáctica
 
@@ -446,7 +455,7 @@ Al pulsar un mensaje del bus se muestran sus propiedades MQTT 5 (`responseTopic`
 | Endpoint | Ejemplo | Respuesta |
 |---|---|---|
 | `GET /api/learning/epc/{hex}` | `/api/learning/epc/3074257BF7194E4000001A85` | Desglose de bits, campos y URI GS1 |
-| `GET /api/learning/llrp/{hex}` | `/api/learning/llrp/04160000000E0000002A00000001` | Cabecera, árbol TLV/TV, avisos de longitud/versión |
+| `GET /api/learning/llrp/{hex}` | `/api/learning/llrp/0C160000000E0000002A00000001` | Cabecera, árbol TLV/TV, avisos de longitud/versión |
 | `GET /api/learning/llrp/schema` | `/api/learning/llrp/schema` | Header, catálogo de mensajes, árbol de parámetros de ROSpec, TV del informe y máquina de estados |
 | `GET /api/learning/llrp/rospec?roSpecId=1` | `/api/learning/llrp/rospec?roSpecId=7` | Plan de 7 frames hex de `DELETE/ADD/ENABLE/START/STOP/DISABLE/DELETE` con estado esperado |
 | `GET /api/lab/config` | `/api/lab/config` | `topicRoot`, `wsUrl`, `learningUrl`, `repositoryUrl` para el despliegue actual |
@@ -619,15 +628,11 @@ Cobertura local: **>90 %** (líneas + ramas), con umbral holgado sobre el 70 % d
 Checkstyle revisa fuentes y tests; sus avisos no rompen el build. El hook `.githooks/pre-commit`
 sincroniza las versiones del README con `pom.xml`; actívalo con `git config core.hooksPath .githooks`.
 
-## 16. Límites conocidos
+## 16. Límites
 
-- LLRP 1.0.1 **parcial**: no hay `SET_READER_CONFIG`/`GET_READER_CONFIG`/`GET_READER_CAPABILITIES`
-  ni `AccessSpec` en el cable. Potencia y filtro se configuran por MQTT (`sim`) y la memoria de tag
-  (TID/USER) no viaja en el informe, porque el subconjunto no tiene parámetro para llevarla.
-- Un cliente LLRP y una ROSpec por lector. El lector borra sus ROSpec al desconectar.
-- MQTT sin TLS ni auth en el perfil por defecto: `allow_anonymous true`, para `localhost`.
-- El panel no valida el JSON antes de publicarlo: es un laboratorio.
-- Escribir en un topic del bus desde el panel es libre: no hay ACL salvo en el perfil `secure`.
+- LLRP 2.0 **parcial**: sin `GET_READER_CONFIG`/`GET_READER_CAPABILITIES`, `AccessSpec` ni Gen2v2; la memoria TID/USER no viaja en el informe.
+- Un cliente LLRP y una ROSpec por lector; el lector emulado borra sus ROSpec al desconectar.
+- El perfil MQTT por defecto no tiene TLS/auth (`allow_anonymous true`) y el panel no valida el JSON; para TLS/auth usar `docker-compose.secure.yml`.
 
 ## 17. Glosario
 

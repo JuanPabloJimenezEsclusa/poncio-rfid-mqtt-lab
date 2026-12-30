@@ -8,22 +8,22 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * LLRP 1.0.1 ROSpec state machine as data: every command is legal from exactly one state.
+ * LLRP 2.0 ROSpec state machine as data: every command is legal from exactly one state.
  * Shared by the emulated reader and the teaching API so they cannot drift apart.
  */
 public final class RoSpecStateMachine {
-
-  private RoSpecStateMachine() {
-  }
-
-  private record Rule(Set<RoSpecState> from, RoSpecState to, String name) {
-  }
 
   private static final Map<Integer, Rule> RULES = Map.of(
       ENABLE_ROSPEC, new Rule(Set.of(RoSpecState.DISABLED), RoSpecState.INACTIVE, "ENABLE_ROSPEC"),
       START_ROSPEC, new Rule(Set.of(RoSpecState.INACTIVE), RoSpecState.ACTIVE, "START_ROSPEC"),
       STOP_ROSPEC, new Rule(Set.of(RoSpecState.ACTIVE), RoSpecState.INACTIVE, "STOP_ROSPEC"),
       DISABLE_ROSPEC, new Rule(Set.of(RoSpecState.INACTIVE), RoSpecState.DISABLED, "DISABLE_ROSPEC"));
+
+  private RoSpecStateMachine() {
+  }
+
+  private record Rule(Set<RoSpecState> from, RoSpecState to, String name) {
+  }
 
   public static RoSpecState initial() {
     return RoSpecState.DISABLED;
