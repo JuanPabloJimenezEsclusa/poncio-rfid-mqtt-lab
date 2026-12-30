@@ -42,20 +42,23 @@
       link.removeAttribute('aria-disabled');
       link.removeAttribute('tabindex');
       link.title = 'Abrir el laboratorio en http://localhost:8080';
+      link.setAttribute('aria-label', 'Panel local');
     } else {
       link.removeAttribute('href');
       link.setAttribute('aria-disabled', 'true');
       link.setAttribute('tabindex', '0');
       link.title = 'Local no disponible: arranca la app en local para usar localhost:8080';
+      link.setAttribute('aria-label', 'Panel local no disponible');
     }
   }
 
   function wireLabLinks() {
-    const localLinks = document.querySelectorAll('[data-panel-link="local"]');
-    const renderLinks = document.querySelectorAll('[data-panel-link="render"]');
+    const localLinks = document.querySelectorAll('[data-panel-access="local"]');
+    const renderLinks = document.querySelectorAll('[data-panel-access="render"]');
     renderLinks.forEach((link) => {
       link.href = RENDER_LAB_URL;
       link.title = 'Abrir la demo pública en Render';
+      link.setAttribute('aria-label', 'Panel en Render');
     });
     localLinks.forEach((link) => {
       setLocalAvailable(link, false);
