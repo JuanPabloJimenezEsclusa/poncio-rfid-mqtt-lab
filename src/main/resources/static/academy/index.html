@@ -28,8 +28,11 @@
       <button type="button" class="tab" data-tab="challenges">Retos</button>
     </nav>
     <div class="topbar-links">
-      <a class="ghost-link" role="link" aria-disabled="true" tabindex="0" data-panel-link="local" title="Comprobando laboratorio local…">Panel local</a>
-      <a class="ghost-link" href="https://poncio-rfid-mqtt-lab.onrender.com/" data-panel-link="render">Panel Render</a>
+      <div class="panel-switch" role="group" aria-label="Panel del laboratorio">
+        <span class="panel-switch-label">Panel</span>
+        <a class="switch-link" role="link" aria-disabled="true" tabindex="0" data-panel-access="local" title="Comprobando laboratorio local…">Local</a>
+        <a class="switch-link" href="https://poncio-rfid-mqtt-lab.onrender.com/" data-panel-access="render">Render</a>
+      </div>
       <a class="ghost-link" href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab" data-repo-link target="_blank" rel="noopener">GitHub</a>
     </div>
   </div>
@@ -48,8 +51,11 @@
           codificar un EPC, leer una trama LLRP y simular el bus MQTT sin instalar nada.</p>
         <div class="hero-actions">
           <button type="button" class="btn btn-primary btn-lg" data-goto="epc">Empezar por el EPC →</button>
-          <a class="btn btn-lg" role="link" aria-disabled="true" tabindex="0" data-panel-link="local" title="Comprobando laboratorio local…">Abrir laboratorio en local</a>
-          <a class="btn btn-lg" href="https://poncio-rfid-mqtt-lab.onrender.com/" data-panel-link="render">Abrir demo en Render</a>
+          <div class="panel-choice" role="group" aria-label="Abrir el panel del laboratorio">
+            <span class="panel-choice-label">Laboratorio</span>
+            <a class="choice-link" role="link" aria-disabled="true" tabindex="0" data-panel-access="local" title="Comprobando laboratorio local…">Local</a>
+            <a class="choice-link" href="https://poncio-rfid-mqtt-lab.onrender.com/" data-panel-access="render">Render</a>
+          </div>
         </div>
         <ul class="hero-points">
           <li>Sin build ni dependencias: funciona en cualquier navegador.</li>
@@ -121,8 +127,8 @@
         <h3>Laboratorio en vivo</h3>
         <p>El panel local solo se activa si la app responde en <code>localhost:8080</code>; la demo en Render está siempre disponible.</p>
         <div class="card-actions">
-          <a class="card-action" role="link" aria-disabled="true" tabindex="0" data-panel-link="local" title="Comprobando laboratorio local…">Panel local →</a>
-          <a class="card-action" href="https://poncio-rfid-mqtt-lab.onrender.com/" data-panel-link="render">Demo en Render →</a>
+          <a class="card-action" role="link" aria-disabled="true" tabindex="0" data-panel-access="local" title="Comprobando laboratorio local…">Panel local →</a>
+          <a class="card-action" href="https://poncio-rfid-mqtt-lab.onrender.com/" data-panel-access="render">Demo en Render →</a>
         </div>
       </div>
     </div>

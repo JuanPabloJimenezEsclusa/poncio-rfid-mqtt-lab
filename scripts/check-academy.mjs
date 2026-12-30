@@ -124,14 +124,15 @@ const html = fs.readFileSync(path.join(academy, 'index.html'), 'utf8');
 const tabs = [...html.matchAll(/data-tab="([^"]+)"/g)].map((m) => m[1]);
 const views = [...html.matchAll(/data-view="([^"]+)"/g)].map((m) => m[1]);
 assert.deepEqual(tabs, views);
-assert.equal([...html.matchAll(/data-panel-link="local"/g)].length, 3);
-assert.equal([...html.matchAll(/data-panel-link="render"/g)].length, 3);
+assert.equal([...html.matchAll(/data-panel-access="local"/g)].length, 3);
+assert.equal([...html.matchAll(/data-panel-access="render"/g)].length, 3);
+assert.ok(!html.includes('data-panel-link'), 'la academia no debe conservar el selector antiguo');
 for (const match of html.matchAll(/(?:src|href)="([^"#]+)"/g)) {
   const target = match[1];
   if (/^(https?:|mailto:|data:)/.test(target)) {
     continue;
   }
-  const resolved = path.resolve(academy, target);
+  const resolved = path.resolve(academy, target.split('?')[0]);
   assert.ok(fs.existsSync(resolved), `activo/enlace local inexistente: ${target}`);
 }
 for (const file of ['panel-link.js', 'academy.js', 'epc.js', 'llrp.js', 'rospec.js', 'mqtt.js', 'java.js', 'challenges.js']) {

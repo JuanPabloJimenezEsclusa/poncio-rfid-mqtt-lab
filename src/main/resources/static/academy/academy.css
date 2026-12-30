@@ -47,9 +47,14 @@ button,input,select,textarea{font:inherit;color:inherit}
 .tab{flex:none;height:32px;padding:0 11px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--muted);font-size:12.5px;font-weight:650;cursor:pointer;white-space:nowrap;transition:background-color .14s,color .14s,border-color .14s}
 .tab:hover{color:var(--ink);background:#f2f5f9}
 .tab[aria-selected="true"]{color:var(--accent-dark);background:var(--accent-soft);border-color:#cbdcff}
-.topbar-links{display:flex;align-items:center;gap:2px;margin-left:auto;flex:none}
+.topbar-links{display:flex;align-items:center;gap:4px;margin-left:auto;flex:none}
 .ghost-link{display:inline-flex;align-items:center;height:30px;padding:0 8px;border-radius:6px;color:var(--muted);font-size:12px;font-weight:600;text-decoration:none}
 .ghost-link:hover{background:#f2f5f9;color:var(--ink)}
+.panel-switch{display:inline-flex;align-items:center;gap:1px;padding:2px 3px;background:#f7f9fb;border:1px solid var(--line);border-radius:7px}
+.panel-switch-label{padding:0 5px 0 6px;font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.switch-link{display:inline-flex;align-items:center;height:26px;padding:0 8px;border-radius:5px;color:var(--muted);font-size:11.5px;font-weight:650;text-decoration:none;transition:background-color .14s,color .14s}
+.switch-link:not([aria-disabled="true"]){color:var(--accent-dark)}
+.switch-link:hover{background:var(--panel);color:var(--ink)}
 
 /* ---- layout ---- */
 .page{max-width:1180px;margin:0 auto;padding:26px 20px 48px}
@@ -70,7 +75,11 @@ h3{margin:0;font-size:15px;line-height:1.25}
 .hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:30px;align-items:center;padding:18px 0 8px}
 .hero-copy{display:grid;gap:15px}
 .hero h1 span{color:var(--accent)}
-.hero-actions{display:flex;flex-wrap:wrap;gap:9px}
+.hero-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.panel-choice{display:inline-flex;align-items:center;gap:2px;min-height:42px;padding:3px 4px 3px 12px;background:var(--panel);border:1px solid var(--line-strong);border-radius:9px}
+.panel-choice-label{margin-right:4px;font-size:9.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.choice-link{display:inline-flex;align-items:center;height:34px;padding:0 11px;border-radius:6px;color:var(--accent-dark);font:650 13px/1 var(--sans);text-decoration:none;transition:background-color .14s,color .14s}
+.choice-link:hover{background:var(--accent-soft);color:var(--accent-dark)}
 .hero-points{display:grid;gap:6px;margin:2px 0 0;padding:0;list-style:none;color:var(--muted);font-size:12.5px}
 .hero-points li{display:flex;align-items:flex-start;gap:8px}
 .hero-points li::before{content:"✓";flex:none;color:var(--ok);font-weight:800}
@@ -93,8 +102,10 @@ h3{margin:0;font-size:15px;line-height:1.25}
 .card-actions{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:4px}
 .card-action{margin-top:4px;font-size:11.5px;font-weight:700;color:var(--accent);text-decoration:none;cursor:pointer}
 .card-action:hover{text-decoration:underline;text-underline-offset:3px}
-[data-panel-link="local"][aria-disabled="true"]{cursor:not-allowed;color:#98a1ad}
+[data-panel-access="local"][aria-disabled="true"]{cursor:not-allowed;color:#98a1ad}
 .ghost-link[aria-disabled="true"],.ghost-link[aria-disabled="true"]:hover{background:transparent;color:#98a1ad}
+.switch-link[aria-disabled="true"],.switch-link[aria-disabled="true"]:hover{background:transparent;color:#98a1ad;cursor:not-allowed}
+.choice-link[aria-disabled="true"],.choice-link[aria-disabled="true"]:hover{background:transparent;color:#98a1ad;cursor:not-allowed}
 .btn[aria-disabled="true"],.btn[aria-disabled="true"]:hover{background:#eef1f5;border-color:#e3e8ee;color:#98a1ad;cursor:not-allowed}
 .card-action[aria-disabled="true"],.card-action[aria-disabled="true"]:hover{color:#98a1ad;cursor:not-allowed;text-decoration:none}
 .link-card{cursor:pointer;text-decoration:none;color:inherit;transition:border-color .14s,box-shadow .14s,transform .14s}

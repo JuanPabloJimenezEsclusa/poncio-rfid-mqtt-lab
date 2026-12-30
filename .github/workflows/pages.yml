@@ -23,6 +23,9 @@ jobs:
       - name: Check static academy
         run: node scripts/check-academy.mjs
 
+      - name: Stamp asset versions
+        run: node scripts/stamp-academy-assets.mjs
+
       - name: Configure Pages
         uses: actions/configure-pages@v6
 
