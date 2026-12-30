@@ -44,7 +44,7 @@ services:
   telegraf:
     container_name: rfid-lab-telegraf
     profiles: ["observability"]
-    image: telegraf:1.40.4
+    image: telegraf:1.41.0
     depends_on:
       mosquitto:
         condition: service_healthy
@@ -58,7 +58,7 @@ services:
   timescaledb:
     container_name: rfid-lab-timescaledb
     profiles: ["observability"]
-    image: timescale/timescaledb:2.31.2-pg18
+    image: timescale/timescaledb:2.32.3-pg18
     environment:
       POSTGRES_USER: lab
       POSTGRES_PASSWORD: lab
@@ -80,7 +80,7 @@ services:
   grafana:
     container_name: rfid-lab-grafana
     profiles: ["observability"]
-    image: grafana/grafana:13.2.7
+    image: grafana/grafana:13.4.1
     depends_on:
       timescaledb:
         condition: service_healthy
