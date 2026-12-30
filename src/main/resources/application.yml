@@ -12,7 +12,7 @@ lab:
   # en una nube se apuntan al broker público por WebSocket.
   ui:
     ws-url: ${LAB_UI_WS_URL:}
-    academy-url: ${LAB_UI_ACADEMY_URL:/academy/index.html}
+    learning-url: ${LAB_UI_LEARN_URL:/learn/index.html}
     repository-url: ${LAB_UI_REPOSITORY_URL:https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab}
 
   # Un lector = lector virtual (o real) + cliente LLRP + gateway MQTT. Cada uno con su puerto y topics.

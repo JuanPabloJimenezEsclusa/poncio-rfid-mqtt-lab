@@ -10,10 +10,10 @@ Laboratorio de **RFID** y **MQTT** con **Java** como lenguaje vinculante. Incluy
 - lectores RFID **emulados** que hablan LLRP 1.0.1 de verdad por TCP;
 - un **bridge Java/Spring Boot** que traduce lecturas LLRP a MQTT 5;
 - un **panel web** que es un cliente MQTT más por WebSocket;
-- una **academia interactiva** estática para entender EPC, LLRP y MQTT sin instalar nada;
+- una **ruta interactiva** estática para entender EPC, LLRP y MQTT sin instalar nada;
 - un **panel de laboratorio** con ruta guiada reiniciable e inspector SGTIN-96;
 - un stack opcional de **observabilidad** (Telegraf → TimescaleDB → Grafana);
-- despliegue listo para **GitHub Pages** (academia) y **Render** (demo completa).
+- despliegue listo para **GitHub Pages** (ruta interactiva) y **Render** (demo completa).
 
 No es un producto: es un banco de pruebas. Todo lo que se ve se puede provocar desde fuera, sin hardware. 
 Un lector físico se puede mezclar con los emulados cambiando configuración.
@@ -22,7 +22,7 @@ Un lector físico se puede mezclar con los emulados cambiando configuración.
 
 | Si queremos… | Vamos a… |
 |---|---|
-| **Entender RFID y MQTT paso a paso** | [Academia interactiva](https://juanpablojimenezesclusa.github.io/poncio-rfid-mqtt-lab/) o `http://localhost:8080/academy/` en local |
+| **Entender RFID y MQTT paso a paso** | [Ruta interactiva](https://juanpablojimenezesclusa.github.io/poncio-rfid-mqtt-lab/) o `http://localhost:8080/learn/index.html` en local |
 | **Ver el laboratorio funcionando en 2 minutos** | [Ejecutar en local](#11-ejecutar-en-local) |
 | **Publicar una demo** | [Despliegue](#14-despliegue-github-pages--render) |
 | **Leer el contrato técnico** | [Arquitectura](#3-arquitectura), [bus MQTT](#7-el-bus-mqtt-contrato) y [LLRP](#9-el-lado-rfid-llrp) |
@@ -56,22 +56,22 @@ Un lector físico se puede mezclar con los emulados cambiando configuración.
 | `llrp` | Códec LLRP 1.0.1 escrito a mano y los mensajes que usamos | `Llrp`, `LlrpMessages`, `TagRead` |
 | `bridge` | Cliente LLRP (habla con el lector) + gateway MQTT 5 | `LlrpClient`, `MqttGateway` |
 | `epc` | EPC SGTIN-96 ↔ hex ↔ URI GS1 | `Sgtin96` |
-| `education` | API didáctica que desglosa EPC y tramas LLRP para el panel y la academia | `EducationController`, `EpcEducationService`, `LlrpEducationService` |
+| `learning` | API didáctica que desglosa EPC y tramas LLRP para el panel y la ruta interactiva | `LearningController`, `EpcLearningService`, `LlrpLearningService` |
 | raíz | Arranque por lector y defaults de UI/despliegue | `LabRuntime`, `LabProperties`, `LabConfiguration`, `LabInfoController` |
 | `resources/static` | Panel web: HTML + CSS + `app.js` + `mqtt.min.js` vendorizado | `index.html`, `app.css`, `app.js` |
-| `resources/static/academy` | Academia interactiva sin build: EPC, LLRP, MQTT, Java y retos | `index.html`, `academy.css`, `*.js` |
-| `scripts` | Sincronización de versiones y comprobación de la academia | `sync-readme-versions.sh`, `check-academy.mjs` |
+| `resources/static/learn` | Ruta interactiva sin build: EPC, LLRP, MQTT, Java y retos | `index.html`, `learning.css`, `*.js` |
+| `scripts` | Sincronización de versiones y comprobación de la ruta interactiva | `sync-readme-versions.sh`, `check-learning.mjs` |
 | `deploy` | Configuración de infraestructura local: Mosquitto (y TLS), observabilidad y Grafana | `mosquitto/`, `observability/`, `grafana/` |
 
 La app **no tiene API de lectura**: el panel habla MQTT directamente por WebSocket. Solo usa HTTP
-para `/api/lab/config` (defaults del despliegue) y `/api/education/*` (explicaciones didácticas).
+para `/api/lab/config` (defaults del despliegue) y `/api/learning/*` (explicaciones didácticas).
 
 ## 2. Tecnologías
 
 | Tecnología | Versión | Para qué |
 |---|---|---|
 | Java | 27.x | hilos virtuales: una conexión, un hilo |
-| Spring Boot | 4.2.x | arranque, configuración, servir el panel y la academia |
+| Spring Boot | 4.2.x | arranque, configuración, servir el panel y la ruta interactiva |
 | HiveMQ MQTT client | 1.4.x | MQTT 5 en el bridge |
 | mqtt.js | 5.17.x | MQTT 5 en el navegador (vendorizado, sin build) |
 | Jackson | 3.1.x (`tools.jackson`) | JSON |
@@ -97,13 +97,13 @@ graph LR
       GW2["MqttGateway<br/>reader-02"]
       LC1 --> GW1
       LC2 --> GW2
-      EDU["EducationController<br/>/api/education · /api/lab/config"]
+      LRN["LearningController<br/>/api/learning · /api/lab/config"]
     end
-    PANEL["Panel :8080<br/>cliente MQTT + academia<br/>/academy/"]
+    PANEL["Panel :8080<br/>cliente MQTT + ruta interactiva<br/>/learn/index.html"]
   end
 
   PANEL -->|"MQTT 5 sobre WebSocket :9001"| BRK[("Mosquitto 2")]
-  PANEL -.->|"HTTP: inspector EPC/LLRP"| EDU
+  PANEL -.->|"HTTP: inspector EPC/LLRP"| LRN
   GW1 -->|"MQTT 5 / TCP :1883"| BRK
   GW2 --> BRK
   BRK -->|"rfid/+/reads, status"| TELEGRAF["Telegraf"]
@@ -119,7 +119,7 @@ Cuatro cosas que el diagrama aclara:
 3. **El panel es un cliente más.** Se suscribe y publica como `mosquitto_sub`, con las mismas
    reglas de QoS, retained y sesión.
 4. **N lectores, un bus.** Cada lector publica bajo `rfid/<id>/`, y añadir uno es una entrada más
-   en `application.yml`. La academia y la API didáctica son capas opcionales que no interfieren con el bus.
+   en `application.yml`. La ruta interactiva y la API didáctica son capas opcionales que no interfieren con el bus.
 
 ## 4. Flujo de una lectura
 
@@ -343,7 +343,7 @@ TLV al recibir `ADD_ROSPEC` y responde `M_FieldError` con un motivo si falta un 
 longitud no cuadra, sin tumbar la sesión.
 
 El ciclo de vida tiene **cuatro transiciones legales**, definidas en `RoSpecStateMachine` y compartidas
-entre el lector emulado, la API didáctica y la academia:
+entre el lector emulado, la API didáctica y la ruta interactiva:
 
 | Comando | Tipo | Desde | Hasta | Uso |
 |---|---:|---|---|---|
@@ -404,24 +404,24 @@ El *partition* reparte los 44 bits entre prefijo de empresa y referencia de art�
 
 La [guía](docs/GUIDE.md) incluye objetivos, preguntas de discusión, ejercicios y rúbrica.
 
-### 10.1 Academia interactiva (estática)
+### 10.1 Ruta interactiva (estática)
 
-Vive en `src/main/resources/static/academy/` y no necesita build ni servidor:
+Vive en `src/main/resources/static/learn/` y no necesita build ni servidor:
 
 - **Inicio:** recorrido visual de una lectura y mapa de lecciones.
 - **EPC y SGTIN-96:** desglose de bits con el ejemplo GS1, constructor por partición y mapa mental.
 - **LLRP en el cable:** visor de tramas reales byte a byte, árbol TLV/TV y constructor de `START_ROSPEC`.
 - **ROSpec paso a paso:** simulador de las cuatro transiciones legales, árbol de esquema TLV, constructor de
   `ADD_ROSPEC` exacto y tabla con los bytes hexadecimales de toda la secuencia de uso. Si la app Java está
-  sirviendo la página, sincroniza el plan con `/api/education/llrp/rospec` y muestra el badge
+  sirviendo la página, sincroniza el plan con `/api/learning/llrp/rospec` y muestra el badge
   `Java API ✓ 7 frames coinciden`; sin backend (GitHub Pages) usa la réplica estática validada en CI.
 - **MQTT en acción:** simulador de broker con wildcards, QoS, retained, `noLocal`, LWT y petición/respuesta.
 - **Java como puente:** recorrido por las clases reales con fragmentos de código y enlaces al repositorio.
 - **Retos:** test de 13 preguntas con explicación y enlaces de repaso, más retos de laboratorio.
 
-En local se sirve en `http://localhost:8080/academy/`. En GitHub Pages se publica como raíz del sitio.
-Los algoritmos JavaScript están contrastados por `scripts/check-academy.mjs` contra los mismos vectores
-que los tests Java (`Sgtin96Test`, `LlrpWireFormatTest` y `EducationControllerTest`), incluidos el
+En local se sirve en `http://localhost:8080/learn/index.html`. En GitHub Pages se publica como raíz del sitio.
+Los algoritmos JavaScript están contrastados por `scripts/check-learning.mjs` contra los mismos vectores
+que los tests Java (`Sgtin96Test`, `LlrpWireFormatTest` y `LearningControllerTest`), incluidos el
 `ADD_ROSPEC` de referencia y las transiciones de la ROSpec.
 
 ### 10.2 Inspector del panel
@@ -437,17 +437,17 @@ inventario, lecturas, EPC, potencia/filtro, inspeccionar bus). Al pulsar una fil
 Al pulsar un mensaje del bus se muestran sus propiedades MQTT 5 (`responseTopic`, `correlationData`,
 `userProperties`, `messageExpiryInterval`…) con una explicación pedagógica en castellano y botón para copiar.
 
-### 10.3 Endpoints Java de educación
+### 10.3 Endpoints Java de aprendizaje
 
 | Endpoint | Ejemplo | Respuesta |
 |---|---|---|
-| `GET /api/education/epc/{hex}` | `/api/education/epc/3074257BF7194E4000001A85` | Desglose de bits, campos y URI GS1 |
-| `GET /api/education/llrp/{hex}` | `/api/education/llrp/04160000000E0000002A00000001` | Cabecera, árbol TLV/TV, avisos de longitud/versión |
-| `GET /api/education/llrp/schema` | `/api/education/llrp/schema` | Header, catálogo de mensajes, árbol de parámetros de ROSpec, TV del informe y máquina de estados |
-| `GET /api/education/llrp/rospec?roSpecId=1` | `/api/education/llrp/rospec?roSpecId=7` | Plan de 7 frames hex de `DELETE/ADD/ENABLE/START/STOP/DISABLE/DELETE` con estado esperado |
-| `GET /api/lab/config` | `/api/lab/config` | `topicRoot`, `wsUrl`, `academyUrl`, `repositoryUrl` para el despliegue actual |
+| `GET /api/learning/epc/{hex}` | `/api/learning/epc/3074257BF7194E4000001A85` | Desglose de bits, campos y URI GS1 |
+| `GET /api/learning/llrp/{hex}` | `/api/learning/llrp/04160000000E0000002A00000001` | Cabecera, árbol TLV/TV, avisos de longitud/versión |
+| `GET /api/learning/llrp/schema` | `/api/learning/llrp/schema` | Header, catálogo de mensajes, árbol de parámetros de ROSpec, TV del informe y máquina de estados |
+| `GET /api/learning/llrp/rospec?roSpecId=1` | `/api/learning/llrp/rospec?roSpecId=7` | Plan de 7 frames hex de `DELETE/ADD/ENABLE/START/STOP/DISABLE/DELETE` con estado esperado |
+| `GET /api/lab/config` | `/api/lab/config` | `topicRoot`, `wsUrl`, `learningUrl`, `repositoryUrl` para el despliegue actual |
 
-Ambos endpoints de educación devuelven `400` con `{"error": "..."}` ante hex inválido.
+Ambos endpoints de aprendizaje devuelven `400` con `{"error": "..."}` ante hex inválido.
 
 ## 11. Ejecutar en local
 
@@ -457,12 +457,12 @@ Requisitos: JDK 27, Maven 3.10+ y Docker (para Mosquitto y para los tests de con
 docker compose up -d                 # Mosquitto: 1883 (TCP) y 9001 (WebSocket)
 mvn spring-boot:run
 open http://localhost:8080           # panel
-open http://localhost:8080/academy/ # academia interactiva
+open http://localhost:8080/learn/index.html  # ruta interactiva
 ```
 
 | Puerto | Qué |
 |---|---|
-| 8080 | panel y academia (estáticos) + API educativa |
+| 8080 | panel y ruta interactiva (estáticos) + API de aprendizaje |
 | 5084, 5085 | LLRP de los lectores emulados |
 | 1883 | MQTT (TCP) |
 | 9001 | MQTT sobre WebSocket (lo usa el panel) |
@@ -485,7 +485,7 @@ lab:
     # username / password / ca-cert: solo con el perfil seguro
   ui:
     ws-url: ${LAB_UI_WS_URL:}   # vacío = derivar de la página
-    academy-url: ${LAB_UI_ACADEMY_URL:/academy/index.html}
+    learning-url: ${LAB_UI_LEARN_URL:/learn/index.html}
     repository-url: ${LAB_UI_REPOSITORY_URL:...}
   readers:                      # un trío (lector + cliente + gateway) por entrada
     - id: reader-01
@@ -548,24 +548,24 @@ payload**, no el de llegada.
 
 Hay dos demos complementarias:
 
-### 14.1 Academia en GitHub Pages (sin servidor)
+### 14.1 Ruta interactiva en GitHub Pages (sin servidor)
 
-El workflow `.github/workflows/pages.yml` publica `src/main/resources/static/academy/` en Pages
+El workflow `.github/workflows/pages.yml` publica `src/main/resources/static/learn/` en Pages
 cuando se hace push a `develop`:
 
 1. En GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 2. Push a `develop` (o ejecuta el workflow **Pages** a mano).
-3. La academia queda en `https://<user>.github.io/poncio-rfid-mqtt-lab/`.
+3. La ruta interactiva queda en `https://<user>.github.io/poncio-rfid-mqtt-lab/`.
 
 Funciona sin backend: los simuladores de EPC, LLRP y MQTT son estáticos y se validan en CI con
-`node scripts/check-academy.mjs`. La academia muestra siempre las dos opciones del panel: **Local**
+`node scripts/check-learning.mjs`. La ruta interactiva muestra siempre las dos opciones del panel: **Local**
 solo se activa si `http://localhost:8080/` responde; si no, queda deshabilitada y **Render** sigue
 disponible como alternativa.
 
 ### 14.2 Demo completa en Render (Docker + broker público)
 
 El repositorio incluye `render.yaml` (plan free, runtime Docker, health check en `/`). El contenedor
-sirve el panel y la academia y se conecta a un broker **público de EMQX**:
+sirve el panel y la ruta interactiva y se conecta a un broker **público de EMQX**:
 
 - app → broker: `LAB_MQTT_URL=tcp://broker.emqx.io:1883`
 - navegador → broker: `LAB_UI_WS_URL=wss://broker.emqx.io:8084/mqtt`
@@ -574,28 +574,27 @@ sirve el panel y la academia y se conecta a un broker **público de EMQX**:
 Pasos:
 
 1. Sube el repo a GitHub y entra en [Render](https://render.com) → **New → Blueprint**.
-2. Selecciona el repositorio; Render lee `render.yaml` y crea el servicio web gratuito.
+2. Selecciona el repositorio; Render lee `render.yaml` y crea el servicio.
 3. En Render, copia la URL de **Settings → Deploy Hook** y guárdala en GitHub como secreto
    `RENDER_DEPLOY_HOOK_URL` (**Settings → Secrets and variables → Actions**). El workflow
    `.github/workflows/deploy.yml` la usa tras un CI correcto en `develop`; `render.yaml` tiene
    `autoDeployTrigger: "off"` para no desplegar dos veces. La URL del hook es un secreto: si se
    filtra, regenérala en Render.
 4. Cuando termine el deploy, abre la URL `https://<servicio>.onrender.com/`; el panel ya apunta al
-   broker WSS público y la academia está en `/academy/index.html`.
+   broker WSS público y la ruta interactiva está en `/learn/index.html`.
 5. Si Render te pide puerto, no configures nada: la app usa `${PORT:8080}` automáticamente.
 
 Advertencias:
 
-    - Un broker público es **solo para demostración**: cualquiera puede leer o publicar en sus topics.
-      Usa una raíz única (`LAB_MQTT_TOPIC_ROOT`) y no envíes datos reales.
-- El plan free de Render duerme el servicio tras inactividad; al despertar, el bridge se reconecta y
+- Un broker público es **solo para demostración**: cualquiera puede leer o publicar en sus topics.
+- El plan de Render duerme el servicio tras inactividad; al despertar, el bridge se reconecta y
   republica `status`, `field` y `config` retenidos.
 
 ## 15. Pruebas
 
 ```bash
-mvn test                            # 51 tests; MqttContractTest se omite sin Docker
-node scripts/check-academy.mjs     # verifica la academia estática y sus enlaces
+mvn test                            # 52 tests; MqttContractTest se omite sin Docker
+node scripts/check-learning.mjs     # verifica la ruta interactiva estática y sus enlaces
 mvn verify                          # tests + Checkstyle + informe JaCoCo
 ```
 
@@ -613,8 +612,8 @@ mvn verify                          # tests + Checkstyle + informe JaCoCo
 | `LabRuntimeTest` (5) | defaults de propiedades, lector deshabilitado, puerto ocupado, arranque/cierre y bean |
 | `LabInfoControllerTest` (2) | configuración de UI local y overrides de nube |
 | `LabPropertiesBindingTest` (2) | binding de propiedades de nube, readers y escenarios como en YAML |
-| `ApplicationSmokeTest` (1) | contexto Spring real sirviendo panel, academia y API educativa |
-| `EducationControllerTest` (5) | API EPC/LLRP, árboles TLV/TV, avisos y errores 400, esquema LLRP y plan de 7 frames de ROSpec |
+| `ApplicationSmokeTest` (1) | contexto Spring real sirviendo panel, ruta interactiva y API de aprendizaje |
+| `LearningControllerTest` (5) | API EPC/LLRP, árboles TLV/TV, avisos y errores 400, esquema LLRP y plan de 7 frames de ROSpec |
 
 Cobertura local: **>90 %** (líneas + ramas), con umbral holgado sobre el 70 % de SonarCloud.
 Checkstyle revisa fuentes y tests; sus avisos no rompen el build. El hook `.githooks/pre-commit`

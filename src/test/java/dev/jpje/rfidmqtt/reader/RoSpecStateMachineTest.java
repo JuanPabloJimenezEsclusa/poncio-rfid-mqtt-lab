@@ -3,12 +3,13 @@ package dev.jpje.rfidmqtt.reader;
 import static dev.jpje.rfidmqtt.llrp.Llrp.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import dev.jpje.rfidmqtt.llrp.Llrp;
-import dev.jpje.rfidmqtt.llrp.LlrpMessages;
 import java.io.BufferedInputStream;
 import java.io.DataInputStream;
 import java.io.OutputStream;
 import java.net.Socket;
+
+import dev.jpje.rfidmqtt.llrp.Llrp;
+import dev.jpje.rfidmqtt.llrp.LlrpMessages;
 import org.junit.jupiter.api.Test;
 
 /** The 12 (state, command) combinations of the LLRP ROSpec state machine, over a real socket. */

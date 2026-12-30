@@ -56,6 +56,10 @@ public final class LlrpMessages {
                            int startTriggerType, int stopTriggerType,
                            List<Integer> antennaIds, int inventoryParameterSpecId, int protocolId,
                            int reportTrigger, int reportN, int selector) {
+
+    public RoSpecInfo {
+      antennaIds = antennaIds == null ? List.of() : List.copyOf(antennaIds);
+    }
   }
 
   /**

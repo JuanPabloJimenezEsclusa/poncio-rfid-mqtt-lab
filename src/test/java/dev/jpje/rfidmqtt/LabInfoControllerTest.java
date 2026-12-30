@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import java.util.Map;
+
 import org.junit.jupiter.api.Test;
 
 class LabInfoControllerTest {
@@ -19,7 +20,7 @@ class LabInfoControllerTest {
 
     assertThat(config).containsEntry("topicRoot", "rfid-demo")
         .containsEntry("wsUrl", "")
-        .containsEntry("academyUrl", "/academy/index.html");
+        .containsEntry("learningUrl", "/learn/index.html");
     assertThat((String) config.get("repositoryUrl")).contains("poncio-rfid-mqtt-lab");
   }
 
@@ -33,7 +34,7 @@ class LabInfoControllerTest {
 
     assertThat(config).containsEntry("topicRoot", "rfid")
         .containsEntry("wsUrl", "wss://broker/mqtt")
-        .containsEntry("academyUrl", "/estudio")
+        .containsEntry("learningUrl", "/estudio")
         .containsEntry("repositoryUrl", "https://example.test/repo");
   }
 }

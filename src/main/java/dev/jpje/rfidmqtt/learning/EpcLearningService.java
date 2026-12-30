@@ -1,4 +1,4 @@
-package dev.jpje.rfidmqtt.education;
+package dev.jpje.rfidmqtt.learning;
 
 import java.math.BigInteger;
 import java.util.List;
@@ -10,7 +10,7 @@ import dev.jpje.rfidmqtt.epc.Sgtin96;
  * Explains a 96-bit EPC in the same terms as the SGTIN-96 diagram of the lab:
  * header, filter, partition, company prefix, item reference and serial.
  */
-public class EpcEducationService {
+public class EpcLearningService {
 
   public record BitSegment(
       String name,
@@ -37,6 +37,10 @@ public class EpcEducationService {
       String tagUri,
       String binary,
       List<BitSegment> segments) {
+
+    public EpcExplanation {
+      segments = segments == null ? List.of() : List.copyOf(segments);
+    }
   }
 
   public EpcExplanation explain(final String rawHex) {

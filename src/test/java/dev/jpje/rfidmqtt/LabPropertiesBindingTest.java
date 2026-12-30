@@ -15,7 +15,7 @@ class LabPropertiesBindingTest {
         .withProperty("lab.mqtt.url", "tcp://broker.emqx.io:1883")
         .withProperty("lab.mqtt.topic-root", "rfid-demo")
         .withProperty("lab.ui.ws-url", "wss://broker.emqx.io:8084/mqtt")
-        .withProperty("lab.ui.academy-url", "/academy/index.html")
+        .withProperty("lab.ui.learning-url", "/learn/index.html")
         .withProperty("lab.ui.repository-url", "https://example.test/repo");
 
     final var binder = Binder.get(env);
@@ -24,7 +24,7 @@ class LabPropertiesBindingTest {
     assertThat(props.mqtt().url()).isEqualTo("tcp://broker.emqx.io:1883");
     assertThat(props.mqtt().topicRoot()).isEqualTo("rfid-demo");
     assertThat(ui.wsUrl()).isEqualTo("wss://broker.emqx.io:8084/mqtt");
-    assertThat(ui.academyUrl()).isEqualTo("/academy/index.html");
+    assertThat(ui.learningUrl()).isEqualTo("/learn/index.html");
     assertThat(ui.repositoryUrl()).isEqualTo("https://example.test/repo");
   }
 

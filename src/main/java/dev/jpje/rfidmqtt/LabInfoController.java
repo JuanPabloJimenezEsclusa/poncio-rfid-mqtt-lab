@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/lab")
 public class LabInfoController {
 
-  private static final String DEFAULT_ACADEMY = "/academy/index.html";
+  private static final String DEFAULT_LEARNING = "/learn/index.html";
   private static final String DEFAULT_REPOSITORY =
       "https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab";
 
@@ -32,7 +32,7 @@ public class LabInfoController {
     final Map<String, Object> out = new LinkedHashMap<>();
     out.put("topicRoot", topicRoot);
     out.put("wsUrl", valueOrDefault(ui == null ? null : ui.wsUrl(), ""));
-    out.put("academyUrl", valueOrDefault(ui == null ? null : ui.academyUrl(), DEFAULT_ACADEMY));
+    out.put("learningUrl", valueOrDefault(ui == null ? null : ui.learningUrl(), DEFAULT_LEARNING));
     out.put("repositoryUrl", valueOrDefault(ui == null ? null : ui.repositoryUrl(), DEFAULT_REPOSITORY));
     return out;
   }

@@ -1,4 +1,4 @@
-/* Academia RFID ↔ MQTT: estática, sin build, misma paleta que el panel del laboratorio. */
+/* Ruta interactiva RFID ↔ MQTT: estática, sin build, misma paleta que el panel del laboratorio. */
 :root{
   color-scheme:light;
   --bg:#f3f5f8;

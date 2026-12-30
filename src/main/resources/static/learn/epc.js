@@ -2,7 +2,7 @@
 
 // Réplica didáctica de Sgtin96.java: mismos bits, mismas validaciones, mismos ejemplos.
 (function () {
-  const { mk } = window.Academy;
+  const { mk } = window.Learning;
   const HEADER = 0x30;
   // partition -> [company bits, company digits]
   const PARTITIONS = [[40, 12], [37, 11], [34, 10], [30, 9], [27, 8], [24, 7], [20, 6]];

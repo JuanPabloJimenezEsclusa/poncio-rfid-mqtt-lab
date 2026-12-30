@@ -42,7 +42,7 @@ import org.slf4j.LoggerFactory;
  * it sends one RO_ACCESS_REPORT every report period with the tags that it "sees".
  * shortcut: one LLRP client at a time and no SET_READER_CONFIG / capabilities, enough for the lab.
  */
-public class VirtualLlrpReader implements AutoCloseable {
+public final class VirtualLlrpReader implements AutoCloseable {
 
   private static final Logger LOG = LoggerFactory.getLogger(VirtualLlrpReader.class);
   private static final long KEEPALIVE_PERIOD_MS = 5000;
@@ -133,7 +133,7 @@ public class VirtualLlrpReader implements AutoCloseable {
   }
 
   /** Puts n new garments (SGTIN-96, fictitious company prefix 8400000) in front of the antennas. */
-  public void addRandomTags(final int count) {
+  public synchronized void addRandomTags(final int count) {
     for (int index = 0; index < count; index++) {
       final long item = random.nextLong(1, 99_999);
       final String epc = new Sgtin96(1, 5, 8_400_000, item, nextSerial.getAndIncrement()).toHex();
@@ -234,7 +234,7 @@ public class VirtualLlrpReader implements AutoCloseable {
     return rawSpec.toUpperCase();
   }
 
-  private VirtualTag tagFor(final String epc) {
+  private synchronized VirtualTag tagFor(final String epc) {
     return new VirtualTag(epc, "%024X".formatted(new BigInteger(96, random)), "%08X".formatted(random.nextInt()));
   }
 
@@ -342,7 +342,7 @@ public class VirtualLlrpReader implements AutoCloseable {
     return reads;
   }
 
-  private TagRead sample(final VirtualTag tag, final long now) {
+  private synchronized TagRead sample(final VirtualTag tag, final long now) {
     final int antenna = random.nextInt(1, antennas + 1);
     final int power = powerDbm[antenna];
     // the lab's calibration knob: power sets both how often a tag is seen and how strong it sounds

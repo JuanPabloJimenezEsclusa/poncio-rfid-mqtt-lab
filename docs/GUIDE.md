@@ -1,6 +1,6 @@
 # Guía · RFID ↔ MQTT con Java
 
-Esta guía acompaña a la [academia interactiva](../src/main/resources/static/academy/index.html) y al
+Esta guía acompaña a la [ruta interactiva](../src/main/resources/static/learn/index.html) y al
 [README](../README.md). Está pensada para impartir un taller de 45–90 minutos, una unidad didáctica de
 varias sesiones o una actividad de autoaprendizaje guiado.
 
@@ -9,9 +9,9 @@ varias sesiones o una actividad de autoaprendizaje guiado.
 - **Perfil recomendado:** formación profesional de informática, grado de ingeniería, ciclos de
   electrónica/comunicaciones o personas con nociones básicas de programación.
 - **Conocimientos previos mínimos:** qué es una variable, un JSON y una dirección IP/puerto. No hace
-  falta experiencia previa con RFID, MQTT, Java avanzado ni Docker para las lecciones de la academia.
+  falta experiencia previa con RFID, MQTT, Java avanzado ni Docker para las lecciones de la ruta interactiva.
 - **Para el laboratorio opcional:** JDK 27 + Maven 3.9 + Docker (ver README). Si no hay Docker, el
-  panel no puede hablar con un broker local, pero la academia y los simuladores funcionan igual.
+  panel no puede hablar con un broker local, pero la ruta interactiva y los simuladores funcionan igual.
 
 ## 2. Objetivos de aprendizaje
 
@@ -32,7 +32,7 @@ Al terminar, el estudiante debería poder:
 7. **Diagnosticar** situaciones típicas: el panel no ve lectores, las lecturas no llegan, un tag no
    aparece al bajar la potencia o un comando falla porque la ROSpec está en otro estado.
 
-## 3. Mapa de la academia
+## 3. Mapa de la ruta interactiva
 
 | Lección | Contenido clave | Evidencia de comprensión |
 |---|---|---|
@@ -48,7 +48,7 @@ Al terminar, el estudiante debería poder:
 
 | Tiempo | Actividad | Dinámica |
 |---|---|---|
-| 0–5 min | **Enganche:** ¿cómo sabe una tienda que una camiseta concreta salió de la trastienda? Presentar el flujo de la academia | Pregunta abierta y lluvia de ideas |
+| 0–5 min | **Enganche:** ¿cómo sabe una tienda que una camiseta concreta salió de la trastienda? Presentar el flujo de la ruta interactiva | Pregunta abierta y lluvia de ideas |
 | 5–12 min | **EPC:** desglosar el ejemplo GS1 y construir uno con otra partición | Individual o parejas; comparar resultados |
 | 12–19 min | **LLRP:** abrir `START_ROSPEC` y `RO_ACCESS_REPORT`; pedir que localicen el EPC dentro del hex | Parejas; puesta en común de offsets y bytes |
 | 19–27 min | **ROSpec:** recorrer las cuatro transiciones legales, provocar un error y construir `ADD_ROSPEC` | Simulador de la pestaña ROSpec; comparar con `RoSpecStateMachine` |
@@ -103,10 +103,10 @@ Al terminar, el estudiante debería poder:
 
 ## 7. Adaptaciones
 
-- **Sin ordenador por estudiante:** proyectar la academia y pedir que predicen el resultado antes de pulsar.
-- **Sin Docker:** usar la academia (todos los simuladores son locales) y las pruebas `mvn test` que no
+- **Sin ordenador por estudiante:** proyectar la ruta interactiva y pedir que predicen el resultado antes de pulsar.
+- **Sin Docker:** usar la ruta interactiva (todos los simuladores son locales) y las pruebas `mvn test` que no
   requieren Testcontainers (`MqttContractTest` se omite automáticamente si no hay Docker).
-- **Online asíncrono:** enlazar la academia de GitHub Pages; cada lección es autocontenida y los retos
+- **Online asíncrono:** enlazar la ruta interactiva de GitHub Pages; cada lección es autocontenida y los retos
   se pueden corregir con el propio test.
 - **Avanzado:** pedir una contribución siguiendo las convenciones del repo (`feat:`/`fix:`/`test:`,
   Checkstyle, cobertura >70 %, test nuevo para lógica nueva).
@@ -117,22 +117,22 @@ Al terminar, el estudiante debería poder:
 |---|---|---|
 | El panel no conecta | Mosquitto no está levantado o el puerto 9001 no está publicado | `docker compose up -d`, revisar `http://localhost:8080` y la URL `ws://localhost:9001` |
 | No aparece ningún lector | Aún no ha llegado un `status` retained | Esperar unos segundos o pulsar “Conectar” de nuevo |
-| `uri: null` en una lectura | El EPC no es SGTIN-96 | Normal: el campo `epc` sigue siendo válido; usar el inspector o la academia |
+| `uri: null` en una lectura | El EPC no es SGTIN-96 | Normal: el campo `epc` sigue siendo válido; usar el inspector o la ruta interactiva |
 | El comando `start` responde `ok:false` | LLRP no está listo o la ROSpec está en estado incorrecto | Revisar `status`; si está `ROSPEC_DISABLED`, enviar `enable` antes de `start` |
 | `disable` responde `ok:false` | La ROSpec está `ACTIVE` o `DISABLED` | Parar primero con `stop`; solo `INACTIVE` admite `DISABLE_ROSPEC` |
-| `ADD_ROSPEC` malformada | Falta un hijo obligatorio o una longitud no cuadra | La validación devuelve `M_FieldError`; comparar con el esquema de `/api/education/llrp/schema` |
+| `ADD_ROSPEC` malformada | Falta un hijo obligatorio o una longitud no cuadra | La validación devuelve `M_FieldError`; comparar con el esquema de `/api/learning/llrp/schema` |
 | Tras bajar la potencia casi no hay lecturas | Potencia de 6 dBm reduce alcance y RSSI | Subir potencia o usar `sim {"action":"power","antenna":0,"dbm":27}` |
 
 ## 9. Recursos del repositorio
 
-- **Academia estática:** `src/main/resources/static/academy/` (sirve en GitHub Pages y en `/academy/`).
+- **Ruta interactiva estática:** `src/main/resources/static/learn/` (sirve en GitHub Pages y en `/learn/index.html`).
 - **Contrato técnico y diagramas:** [README](../README.md).
 - **Bytes congelados de LLRP y validación de ROSpec:** `src/test/java/dev/jpje/rfidmqtt/LlrpWireFormatTest.java`.
 - **Máquina de estados de ROSpec:** `src/main/java/dev/jpje/rfidmqtt/llrp/RoSpecStateMachine.java` y `src/test/java/dev/jpje/rfidmqtt/reader/RoSpecStateMachineTest.java`.
-- **Plan de frames y esquema LLRP:** `GET /api/education/llrp/rospec?roSpecId=1` y `GET /api/education/llrp/schema`.
+- **Plan de frames y esquema LLRP:** `GET /api/learning/llrp/rospec?roSpecId=1` y `GET /api/learning/llrp/schema`.
 - **Vector del estándar GS1:** `src/test/java/dev/jpje/rfidmqtt/Sgtin96Test.java`.
 - **Contrato MQTT real:** `src/test/java/dev/jpje/rfidmqtt/MqttContractTest.java`.
-- **API didáctica:** `src/main/java/dev/jpje/rfidmqtt/education/`.
+- **API didáctica:** `src/main/java/dev/jpje/rfidmqtt/learning/`.
 - **Despliegue:** `render.yaml` y `.github/workflows/pages.yml`.
 
 ## 10. Licencia

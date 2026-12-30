@@ -16,8 +16,8 @@ import org.springframework.web.context.WebApplicationContext;
 
 /** Arranca el contexto Spring real (sin lectores ni broker) y verifica estáticos + API didáctica. */
 @SpringBootTest(properties = {
-    "lab.readers[0].enabled=false",
-    "lab.readers[1].enabled=false",
+  "lab.readers[0].enabled=false",
+  "lab.readers[1].enabled=false",
 })
 class ApplicationSmokeTest {
 
@@ -32,26 +32,26 @@ class ApplicationSmokeTest {
   }
 
   @Test
-  void servesPanelAcademyAndEducationApi() throws Exception {
+  void servesPanelLearningAndApi() throws Exception {
     mvc.perform(get("/"))
         .andExpect(status().isOk());
 
     mvc.perform(get("/index.html"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("Ruta guiada")))
-        .andExpect(content().string(containsString("Academia")));
+        .andExpect(content().string(containsString("Ruta interactiva")));
 
-    mvc.perform(get("/academy/index.html"))
+    mvc.perform(get("/learn/index.html"))
         .andExpect(status().isOk())
-        .andExpect(content().string(containsString("Academia interactiva")));
+        .andExpect(content().string(containsString("Ruta interactiva")));
 
-    mvc.perform(get("/api/education/epc/3074257BF7194E4000001A85"))
+    mvc.perform(get("/api/learning/epc/3074257BF7194E4000001A85"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.tagUri").value("urn:epc:tag:sgtin-96:3.0614141.812345.6789"));
 
     mvc.perform(get("/api/lab/config"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.topicRoot").value("rfid"))
-        .andExpect(jsonPath("$.academyUrl").value("/academy/index.html"));
+        .andExpect(jsonPath("$.learningUrl").value("/learn/index.html"));
   }
 }

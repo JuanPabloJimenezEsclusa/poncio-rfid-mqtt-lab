@@ -1,4 +1,4 @@
-package dev.jpje.rfidmqtt.education;
+package dev.jpje.rfidmqtt.learning;
 
 import static dev.jpje.rfidmqtt.llrp.Llrp.ADD_ROSPEC;
 import static dev.jpje.rfidmqtt.llrp.Llrp.DELETE_ROSPEC;
@@ -28,6 +28,10 @@ public class RoSpecLabService {
 
   public record Plan(long roSpecId, String addRoSpecHex, List<Frame> frames,
                      LlrpSchemaService.StateMachine stateMachine) {
+
+    public Plan {
+      frames = frames == null ? List.of() : List.copyOf(frames);
+    }
   }
 
   public Plan plan(final long roSpecId) {

@@ -2,7 +2,7 @@
 
 // Recorrido interactivo por las etapas Java del proyecto: cada paso apunta a clase y método reales.
 (function () {
-  const { mk } = window.Academy;
+  const { mk } = window.Learning;
   const STAGES = [
     {
       id: 'campo', title: '1 · Campo RF', file: 'reader/VirtualLlrpReader.java',
@@ -72,10 +72,10 @@ public void onReads(List<TagRead> reads) {
 }`,
     },
     {
-      id: 'panel', title: '6 · Panel y educación', file: 'static/app.js · education/EducationController.java',
+      id: 'panel', title: '6 · Panel y aprendizaje', file: 'static/app.js · learning/LearningController.java',
       text: 'El navegador recibe los lotes por WebSocket, los pinta en la tabla y permite inspeccionar un EPC llamando a la API Java. El panel no tiene API de negocio: lee y escribe en MQTT como cualquier cliente.',
       code: `@GetMapping("/epc/{hex}")
-public EpcEducationService.EpcExplanation epc(@PathVariable String hex) {
+public EpcLearningService.EpcExplanation epc(@PathVariable String hex) {
   return epc.explain(hex);
 }
 // En app.js: el mismo contrato MQTT que usaría mosquitto_sub`,

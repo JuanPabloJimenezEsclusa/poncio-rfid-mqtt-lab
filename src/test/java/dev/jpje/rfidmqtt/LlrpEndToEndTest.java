@@ -4,13 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
-import dev.jpje.rfidmqtt.bridge.LlrpClient;
-import dev.jpje.rfidmqtt.llrp.TagRead;
-import dev.jpje.rfidmqtt.reader.VirtualLlrpReader;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+
+import dev.jpje.rfidmqtt.bridge.LlrpClient;
+import dev.jpje.rfidmqtt.llrp.TagRead;
+import dev.jpje.rfidmqtt.reader.VirtualLlrpReader;
 import org.junit.jupiter.api.Test;
 
 /** Real TCP session between the LLRP client and the virtual reader (no MQTT). */
@@ -23,8 +24,15 @@ class LlrpEndToEndTest {
     try (var reader = new VirtualLlrpReader(0, 4, 100, 10)) {
       reader.start();
       final var client = new LlrpClient("localhost", reader.getPort(), new LlrpClient.Listener() {
-        @Override public void onReads(final List<TagRead> tagReads) { reads.addAll(tagReads); }
-        @Override public void onState(final String state, final String detail) { states.add(state); }
+        @Override
+        public void onReads(final List<TagRead> tagReads) {
+          reads.addAll(tagReads);
+        }
+
+        @Override
+        public void onState(final String state, final String detail) {
+          states.add(state);
+        }
       });
       client.start();
       await().atMost(Duration.ofSeconds(5)).until(() -> states.contains("CONNECTED"));

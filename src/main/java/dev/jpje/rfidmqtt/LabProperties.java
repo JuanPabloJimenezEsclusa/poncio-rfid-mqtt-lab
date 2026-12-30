@@ -9,6 +9,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "lab")
 public record LabProperties(Mqtt mqtt, List<Reader> readers, Map<String, Scenario> scenarios) {
 
+  public LabProperties {
+    readers = readers == null ? List.of() : List.copyOf(readers);
+    scenarios = scenarios == null ? Map.of() : Map.copyOf(scenarios);
+  }
+
   public record Mqtt(String url, String topicRoot, String username, String password, String caCert) {
   }
 

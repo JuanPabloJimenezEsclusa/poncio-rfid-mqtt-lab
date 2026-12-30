@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Comprobación rápida de la academia estática: sintaxis ya validada por node --check,
+// Comprobación rápida de la ruta interactiva estática: sintaxis ya validada por node --check,
 // aquí se ejecutan los algoritmos puros y se revisan enlaces/activos locales.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -8,17 +8,17 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const academy = path.join(root, 'src/main/resources/static/academy');
+const learning = path.join(root, 'src/main/resources/static/learn');
 
 const sandbox = {
-  window: { Academy: { mk: () => null } },
+  window: { Learning: { mk: () => null } },
   console,
   setTimeout,
   clearTimeout,
 };
 vm.createContext(sandbox);
 for (const file of ['panel-link.js', 'epc.js', 'llrp.js', 'rospec.js', 'mqtt.js', 'java.js', 'challenges.js']) {
-  const code = fs.readFileSync(path.join(academy, file), 'utf8');
+  const code = fs.readFileSync(path.join(learning, file), 'utf8');
   vm.runInContext(code, sandbox, { filename: file });
 }
 
@@ -78,7 +78,7 @@ assert.deepEqual(Array.from(add.parameters[0].children, (p) => p.name), ['ROBoun
 assert.equal(LlrpLab.parseLlrp('1234').ok, false);
 assert.equal(LlrpLab.parseLlrp('04160001000E0000002A00000001').lengthValid, false);
 
-// ROSpec: mismo vector que LlrpWireFormatTest/EducationControllerTest y transiciones legales.
+// ROSpec: mismo vector que LlrpWireFormatTest/LearningControllerTest y transiciones legales.
 const { RoSpecLab } = sandbox.window;
 assert.equal(
   RoSpecLab.buildAddRoSpec(7, 1),
@@ -120,24 +120,24 @@ assert.equal(MqttLab.topicMatches('#', '$SYS/broker/uptime'), false);
 assert.equal(MqttLab.topicMatches('rfid/reader-01/cmd', 'rfid/reader-01/cmd'), true);
 
 // HTML: cada pestaña tiene su vista y los activos locales existen; sin innerHTML dinámico.
-const html = fs.readFileSync(path.join(academy, 'index.html'), 'utf8');
+const html = fs.readFileSync(path.join(learning, 'index.html'), 'utf8');
 const tabs = [...html.matchAll(/data-tab="([^"]+)"/g)].map((m) => m[1]);
 const views = [...html.matchAll(/data-view="([^"]+)"/g)].map((m) => m[1]);
 assert.deepEqual(tabs, views);
 assert.equal([...html.matchAll(/data-panel-access="local"/g)].length, 3);
 assert.equal([...html.matchAll(/data-panel-access="render"/g)].length, 3);
-assert.ok(!html.includes('data-panel-link'), 'la academia no debe conservar el selector antiguo');
-assert.ok(/src="theme\.js(?:\?[^"]*)?"/.test(html) && html.includes('data-theme-toggle'), 'la academia debe cargar el tema');
+assert.ok(!html.includes('data-panel-link'), 'la ruta interactiva no debe conservar el selector antiguo');
+assert.ok(/src="theme\.js(?:\?[^"]*)?"/.test(html) && html.includes('data-theme-toggle'), 'la ruta interactiva debe cargar el tema');
 for (const match of html.matchAll(/(?:src|href)="([^"#]+)"/g)) {
   const target = match[1];
   if (/^(https?:|mailto:|data:)/.test(target)) {
     continue;
   }
-  const resolved = path.resolve(academy, target.split('?')[0]);
+  const resolved = path.resolve(learning, target.split('?')[0]);
   assert.ok(fs.existsSync(resolved), `activo/enlace local inexistente: ${target}`);
 }
-for (const file of ['panel-link.js', 'academy.js', 'epc.js', 'llrp.js', 'rospec.js', 'mqtt.js', 'java.js', 'challenges.js']) {
-  const source = fs.readFileSync(path.join(academy, file), 'utf8');
+for (const file of ['panel-link.js', 'learning.js', 'epc.js', 'llrp.js', 'rospec.js', 'mqtt.js', 'java.js', 'challenges.js']) {
+  const source = fs.readFileSync(path.join(learning, file), 'utf8');
   assert.ok(!source.includes('innerHTML'), `${file} no debe usar innerHTML`);
 }
-console.log('Academia OK: EPC, LLRP, MQTT, enlaces y activos verificados.');
+console.log('Ruta interactiva OK: EPC, LLRP, MQTT, enlaces y activos verificados.');

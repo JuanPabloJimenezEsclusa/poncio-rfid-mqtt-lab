@@ -80,6 +80,16 @@ public final class Llrp {
   public static final int M_UNSUPPORTED_MESSAGE = 108;
 
   public record Message(int type, int id, byte[] body) {
+
+    public Message {
+      body = body == null ? new byte[0] : body.clone();
+    }
+
+    @Override
+    public byte[] body() {
+      return body.clone();
+    }
+
     @Override
     public boolean equals(final Object other) {
       return other instanceof Message(final int otherType, final int otherId, final byte[] otherBody)

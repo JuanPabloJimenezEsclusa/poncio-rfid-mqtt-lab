@@ -10,7 +10,7 @@
   <body>
     <menu name="Proyecto">
       <item name="Inicio" href="index.html"/>
-      <item name="Academia" href="../index.html"/>
+      <item name="Ruta interactiva" href="../index.html"/>
       <item name="Panel en Render" href="https://poncio-rfid-mqtt-lab.onrender.com/"/>
       <item name="Código en GitHub" href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab"/>
       <item name="Código fuente (JXR)" href="xref/index.html"/>

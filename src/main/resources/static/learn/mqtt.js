@@ -1,8 +1,8 @@
 'use strict';
 
-// Mini broker MQTT 5 para la academia: wildcards, QoS, retained, noLocal y LWT.
+// Mini broker MQTT 5 para la ruta interactiva: wildcards, QoS, retained, noLocal y LWT.
 (function () {
-  const { mk } = window.Academy;
+  const { mk } = window.Learning;
   let retained = new Map();
   let subscriptions = [];
   let logLines = [];

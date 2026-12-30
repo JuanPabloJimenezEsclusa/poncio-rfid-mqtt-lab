@@ -117,8 +117,8 @@ async function loadUiConfig() {
           $('filter').value = `${state.config.topicRoot}/#`;
           $('pubTopic').value = `${state.config.topicRoot}/reader-01/cmd`;
         }
-        if (state.config.academyUrl) {
-          document.querySelectorAll('[data-academy-link]').forEach((a) => { a.href = state.config.academyUrl; });
+        if (state.config.learningUrl) {
+          document.querySelectorAll('[data-learning-link]').forEach((a) => { a.href = state.config.learningUrl; });
         }
         if (state.config.repositoryUrl) {
           document.querySelectorAll('[data-repo-link]').forEach((a) => { a.href = state.config.repositoryUrl; });
@@ -489,7 +489,7 @@ async function inspectEpc(hex) {
     dialog.showModal();
   }
   try {
-    const response = await fetch(`/api/education/epc/${encodeURIComponent(hex)}`, {
+    const response = await fetch(`/api/learning/epc/${encodeURIComponent(hex)}`, {
       headers: { Accept: 'application/json' },
     });
     const data = await response.json();

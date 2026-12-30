@@ -3,11 +3,11 @@ package dev.jpje.rfidmqtt.reader;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import dev.jpje.rfidmqtt.llrp.TagRead;
-
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+
+import dev.jpje.rfidmqtt.llrp.TagRead;
 import org.junit.jupiter.api.Test;
 
 /** The knobs a real reader exposes (power, Select, memory) behave as the lab describes. */
