@@ -58,22 +58,9 @@ function wireNavigation() {
 }
 
 function wireLinks() {
-  const inAcademyFolder = /\/academy\/?$/.test(location.pathname)
-    || location.pathname.endsWith('/academy/index.html');
-  document.querySelectorAll('[data-panel-link]').forEach((link) => {
-    if (inAcademyFolder) {
-      link.href = '../';
-      link.textContent = 'Abrir laboratorio';
-    } else {
-      link.href = 'http://localhost:8080/';
-      link.title = 'Ejecuta el proyecto en local para abrir el panel en localhost:8080';
-      if (link.classList.contains('btn')) {
-        link.textContent = 'Abrir laboratorio en local';
-      } else if (link.dataset.panelLink !== undefined) {
-        link.textContent = 'Panel local';
-      }
-    }
-  });
+  if (window.PanelLink && window.PanelLink.wireLabLinks) {
+    window.PanelLink.wireLabLinks();
+  }
 }
 
 window.Academy = { showTab, normalizeTab, mk };

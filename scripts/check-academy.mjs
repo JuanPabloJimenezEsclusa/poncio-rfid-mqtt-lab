@@ -10,12 +10,25 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const academy = path.join(root, 'src/main/resources/static/academy');
 
-const sandbox = { window: { Academy: { mk: () => null } }, console };
+const sandbox = {
+  window: { Academy: { mk: () => null } },
+  console,
+  setTimeout,
+  clearTimeout,
+};
 vm.createContext(sandbox);
-for (const file of ['epc.js', 'llrp.js', 'rospec.js', 'mqtt.js', 'java.js', 'challenges.js']) {
+for (const file of ['panel-link.js', 'epc.js', 'llrp.js', 'rospec.js', 'mqtt.js', 'java.js', 'challenges.js']) {
   const code = fs.readFileSync(path.join(academy, file), 'utf8');
   vm.runInContext(code, sandbox, { filename: file });
 }
+
+// Panel: usa local solo cuando el puerto 8080 responde; si no, Render.
+const { PanelLink } = sandbox.window;
+assert.equal(PanelLink.LOCAL_LAB_URL, 'http://localhost:8080/');
+assert.equal(PanelLink.RENDER_LAB_URL, 'https://poncio-rfid-mqtt-lab.onrender.com/');
+assert.equal(await PanelLink.probeLocal(async () => ({})), true);
+assert.equal(await PanelLink.probeLocal(async () => { throw new Error('offline'); }), false);
+assert.equal(await PanelLink.probeLocal(() => new Promise(() => {}), 10), false);
 
 // EPC: mismo vector que Sgtin96Test y el estándar GS1.
 const { EpcLab } = sandbox.window;
@@ -111,6 +124,8 @@ const html = fs.readFileSync(path.join(academy, 'index.html'), 'utf8');
 const tabs = [...html.matchAll(/data-tab="([^"]+)"/g)].map((m) => m[1]);
 const views = [...html.matchAll(/data-view="([^"]+)"/g)].map((m) => m[1]);
 assert.deepEqual(tabs, views);
+assert.equal([...html.matchAll(/data-panel-link="local"/g)].length, 3);
+assert.equal([...html.matchAll(/data-panel-link="render"/g)].length, 3);
 for (const match of html.matchAll(/(?:src|href)="([^"#]+)"/g)) {
   const target = match[1];
   if (/^(https?:|mailto:|data:)/.test(target)) {
@@ -119,7 +134,7 @@ for (const match of html.matchAll(/(?:src|href)="([^"#]+)"/g)) {
   const resolved = path.resolve(academy, target);
   assert.ok(fs.existsSync(resolved), `activo/enlace local inexistente: ${target}`);
 }
-for (const file of ['academy.js', 'epc.js', 'llrp.js', 'rospec.js', 'mqtt.js', 'java.js', 'challenges.js']) {
+for (const file of ['panel-link.js', 'academy.js', 'epc.js', 'llrp.js', 'rospec.js', 'mqtt.js', 'java.js', 'challenges.js']) {
   const source = fs.readFileSync(path.join(academy, file), 'utf8');
   assert.ok(!source.includes('innerHTML'), `${file} no debe usar innerHTML`);
 }
