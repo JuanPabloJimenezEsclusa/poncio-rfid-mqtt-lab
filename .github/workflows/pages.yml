@@ -15,7 +15,7 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    timeout-minutes: 10
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -26,13 +26,28 @@ jobs:
       - name: Stamp asset versions
         run: node scripts/stamp-academy-assets.mjs
 
+      - uses: actions/setup-java@v6
+        with:
+          distribution: corretto
+          java-version: 27
+          cache: maven
+
+      - name: Build site and reports
+        run: mvn -B -ntp clean verify site
+
+      - name: Assemble Pages artifact
+        run: |
+          mkdir -p _site/site
+          cp -R src/main/resources/static/academy/. _site/
+          cp -R target/site/. _site/site/
+
       - name: Configure Pages
         uses: actions/configure-pages@v6
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          path: ./src/main/resources/static/academy
+          path: ./_site
 
       - name: Deploy to Pages
         id: deployment

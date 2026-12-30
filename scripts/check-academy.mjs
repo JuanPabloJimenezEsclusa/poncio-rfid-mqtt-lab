@@ -127,6 +127,7 @@ assert.deepEqual(tabs, views);
 assert.equal([...html.matchAll(/data-panel-access="local"/g)].length, 3);
 assert.equal([...html.matchAll(/data-panel-access="render"/g)].length, 3);
 assert.ok(!html.includes('data-panel-link'), 'la academia no debe conservar el selector antiguo');
+assert.ok(/src="theme\.js(?:\?[^"]*)?"/.test(html) && html.includes('data-theme-toggle'), 'la academia debe cargar el tema');
 for (const match of html.matchAll(/(?:src|href)="([^"#]+)"/g)) {
   const target = match[1];
   if (/^(https?:|mailto:|data:)/.test(target)) {

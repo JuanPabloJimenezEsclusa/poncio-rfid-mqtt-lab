@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<site xmlns="http://maven.apache.org/SITE/2.0.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://maven.apache.org/SITE/2.0.0 https://maven.apache.org/xsd/site-2.0.0.xsd">
+  <skin>
+    <groupId>org.apache.maven.skins</groupId>
+    <artifactId>maven-fluido-skin</artifactId>
+    <version>2.1.0</version>
+  </skin>
+  <body>
+    <menu name="Proyecto">
+      <item name="Inicio" href="index.html"/>
+      <item name="Academia" href="../index.html"/>
+      <item name="Panel en Render" href="https://poncio-rfid-mqtt-lab.onrender.com/"/>
+      <item name="Código en GitHub" href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab"/>
+      <item name="Código fuente (JXR)" href="xref/index.html"/>
+    </menu>
+    <menu name="Calidad">
+      <item name="Checkstyle" href="checkstyle.html"/>
+      <item name="SpotBugs" href="spotbugs.html"/>
+      <item name="Cobertura JaCoCo" href="jacoco/index.html"/>
+      <item name="Tests Surefire" href="surefire.html"/>
+      <item name="SonarCloud" href="https://sonarcloud.io/project/overview?id=JuanPabloJimenezEsclusa_poncio-rfid-mqtt-lab"/>
+    </menu>
+  </body>
+</site>
