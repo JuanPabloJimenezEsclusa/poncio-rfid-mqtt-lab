@@ -1,6 +1,6 @@
 'use strict';
 
-// Academia estática: navegación por pestañas con hash y ajustes de enlaces según dónde se sirva.
+// Ruta interactiva estática: navegación por pestañas con hash y ajustes de enlaces según dónde se sirva.
 const TABS = ['home', 'epc', 'llrp', 'rospec', 'mqtt', 'java', 'challenges'];
 
 function normalizeTab(name) {
@@ -19,13 +19,13 @@ function showTab(name, updateHash) {
     history.replaceState(null, '', `#${tab}`);
   }
   const title = {
-    home: 'Academia RFID ↔ MQTT · poncio-rfid-mqtt-lab',
-    epc: 'EPC y SGTIN-96 · Academia RFID ↔ MQTT',
-    llrp: 'LLRP en el cable · Academia RFID ↔ MQTT',
-    rospec: 'ROSpec y su esquema · Academia RFID ↔ MQTT',
-    mqtt: 'MQTT 5 en acción · Academia RFID ↔ MQTT',
-    java: 'Java como puente · Academia RFID ↔ MQTT',
-    challenges: 'Retos · Academia RFID ↔ MQTT',
+    home: 'Ruta interactiva RFID ↔ MQTT · poncio-rfid-mqtt-lab',
+    epc: 'EPC y SGTIN-96 · Ruta interactiva RFID ↔ MQTT',
+    llrp: 'LLRP en el cable · Ruta interactiva RFID ↔ MQTT',
+    rospec: 'ROSpec y su esquema · Ruta interactiva RFID ↔ MQTT',
+    mqtt: 'MQTT 5 en acción · Ruta interactiva RFID ↔ MQTT',
+    java: 'Java como puente · Ruta interactiva RFID ↔ MQTT',
+    challenges: 'Retos · Ruta interactiva RFID ↔ MQTT',
   }[tab];
   document.title = title;
   const heading = document.querySelector(`#view-${tab} h1`);
@@ -63,7 +63,7 @@ function wireLinks() {
   }
 }
 
-window.Academy = { showTab, normalizeTab, mk };
+window.Learning = { showTab, normalizeTab, mk };
 
 wireNavigation();
 wireLinks();

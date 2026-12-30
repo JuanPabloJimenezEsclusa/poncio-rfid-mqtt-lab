@@ -3,9 +3,10 @@ package dev.jpje.rfidmqtt;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.List;
+
 import dev.jpje.rfidmqtt.bridge.MqttGateway;
 import dev.jpje.rfidmqtt.llrp.TagRead;
-import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class MqttGatewayTest {
@@ -20,6 +21,9 @@ class MqttGatewayTest {
 
     assertThat(gateway.isConnected()).isFalse();
     assertThat(gateway.publish("rfid/test/topic", "{}", 0, false).isDone()).isTrue();
+    assertThatThrownBy(() -> gateway.publish("rfid/test/topic", "{}", 3, false))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("QoS");
     gateway.onReads(List.of(
         new TagRead("3074257BF7194E4000001A85", 1, -50, 1_700_000_000_000_000L, 2),
         new TagRead("E2801160600002054CC7A1B1", 2, -60, 1_700_000_000_000_000L, 1)));

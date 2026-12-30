@@ -48,7 +48,7 @@ import tools.jackson.databind.ObjectMapper;
  *             -> LLRP START/STOP/ENABLE/DISABLE_ROSPEC
  *             {root}/{reader}/sim  {"action":"addTags|removeTags|clear|script","epcs":[...],"count":n}
  */
-public class MqttGateway implements LlrpClient.Listener, AutoCloseable {
+public final class MqttGateway implements LlrpClient.Listener, AutoCloseable {
 
   private static final Logger LOG = LoggerFactory.getLogger(MqttGateway.class);
   // QoS 1 command survive a bridge restart only if the session does; 0 = expire with the connection
@@ -122,7 +122,7 @@ public class MqttGateway implements LlrpClient.Listener, AutoCloseable {
   }
 
   public void connect() {
-    worker.submit(() -> {
+    worker.execute(() -> {
       while (!mqtt.getState().isConnected()) {
         try {
           mqtt.connectWith()
@@ -132,16 +132,15 @@ public class MqttGateway implements LlrpClient.Listener, AutoCloseable {
               .get();
         } catch (final InterruptedException _) {
           Thread.currentThread().interrupt();
-          return null;
+          return;
         } catch (final Exception exception) {
           LOG.warn("MQTT broker not reachable ({}), retry in 3 s", exception.getMessage());
           LockSupport.parkNanos(TimeUnit.SECONDS.toNanos(3));
           if (Thread.currentThread().isInterrupted()) {
-            return null;
+            return;
           }
         }
       }
-      return null;
     });
   }
 
@@ -157,13 +156,17 @@ public class MqttGateway implements LlrpClient.Listener, AutoCloseable {
   private CompletableFuture<Mqtt5PublishResult> publish(final String topic, final String payload,
                                                         final int qos, final boolean retained,
                                                         final byte[] correlationData) {
+    final MqttQos mqttQos = MqttQos.fromCode(qos);
+    if (mqttQos == null) {
+      throw new IllegalArgumentException("Unsupported MQTT QoS " + qos);
+    }
     if (!mqtt.getState().isConnected()) {
       return CompletableFuture.completedFuture(null);
     }
     final var builder = mqtt.publishWith()
         .topic(topic)
         .payload(payload.getBytes(StandardCharsets.UTF_8))
-        .qos(MqttQos.fromCode(qos))
+        .qos(mqttQos)
         .retain(retained)
         .contentType("application/json")
         .payloadFormatIndicator(Mqtt5PayloadFormatIndicator.UTF_8)
@@ -274,7 +277,7 @@ public class MqttGateway implements LlrpClient.Listener, AutoCloseable {
       if (responseTopic != null) {
         publish(responseTopic, write(Map.of("ok", true, "tagsInField", virtualReader.fieldSize())), 1, false, correlation);
       }
-    } catch (final Exception exception) {
+    } catch (final RuntimeException exception) {
       LOG.warn("Invalid simulation message: {}", exception.getMessage());
       if (responseTopic != null) {
         publish(responseTopic, write(Map.of("ok", false, FIELD_DETAIL, String.valueOf(exception.getMessage()))), 1, false,

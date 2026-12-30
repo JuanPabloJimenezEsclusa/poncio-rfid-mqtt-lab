@@ -33,8 +33,8 @@ jobs:
       - name: Build & Test
         run: mvn ${MAVEN_CLI_OPTS} clean verify
 
-      - name: Check static academy
-        run: node scripts/check-academy.mjs
+      - name: Check interactive route
+        run: node scripts/check-learning.mjs
 
       - name: SonarCloud Analysis
         if: github.actor != 'dependabot[bot]'

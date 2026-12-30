@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Academia interactiva RFID ↔ MQTT: aprende EPC SGTIN-96, LLRP y MQTT 5 con Java como lenguaje vinculante.">
-<title>Academia RFID ↔ MQTT · poncio-rfid-mqtt-lab</title>
+<meta name="description" content="Ruta interactiva RFID ↔ MQTT: aprende EPC SGTIN-96, LLRP y MQTT 5 con Java como lenguaje vinculante.">
+<title>Ruta interactiva RFID ↔ MQTT · poncio-rfid-mqtt-lab</title>
 <script src="theme.js"></script>
-<link rel="stylesheet" href="academy.css">
+<link rel="stylesheet" href="learning.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231a56db'/%3E%3Cpath d='M8 11h16M8 16h10M8 21h6' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3Ccircle cx='23' cy='21' r='2.6' fill='%239ec5ff'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -15,11 +15,11 @@
 
 <header class="topbar">
   <div class="topbar-inner">
-    <a class="brand" href="#home" aria-label="Academia RFID MQTT, ir al inicio">
+    <a class="brand" href="#home" aria-label="Ruta interactiva RFID MQTT, ir al inicio">
       <span class="brand-mark">RFID <span class="arrow">↔</span> MQTT</span>
-      <span class="brand-sub">Academia interactiva</span>
+      <span class="brand-sub">Ruta interactiva</span>
     </a>
-    <nav class="tabs" aria-label="Lecciones de la academia">
+    <nav class="tabs" aria-label="Lecciones de la ruta interactiva">
       <button type="button" class="tab" data-tab="home" aria-selected="true">Inicio</button>
       <button type="button" class="tab" data-tab="epc">EPC</button>
       <button type="button" class="tab" data-tab="llrp">LLRP</button>
@@ -138,7 +138,7 @@
     <div class="callout callout-blue">
       <strong>Cómo funciona este proyecto.</strong> El lector emulado y el bridge son Java/Spring Boot.
       El panel no tiene API: habla MQTT por WebSocket igual que <code>mosquitto_sub</code>. En esta
-      academia, los simuladores son JavaScript para que puedas experimentar sin servidor, pero cada
+      ruta interactiva, los simuladores son JavaScript para que puedas experimentar sin servidor, pero cada
       algoritmo reproduce el comportamiento de su clase Java correspondiente (enlazada en cada lección).
     </div>
   </section>
@@ -213,7 +213,7 @@
         </div>
         <p class="source-link">Implementación Java:
           <a href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab/blob/develop/src/main/java/dev/jpje/rfidmqtt/epc/Sgtin96.java" target="_blank" rel="noopener">Sgtin96.java</a>
-          · API de la app: <code>GET /api/education/epc/{hex}</code>
+          · API de la app: <code>GET /api/learning/epc/{hex}</code>
         </p>
       </div>
     </div>
@@ -305,7 +305,7 @@
         <p class="source-link">Implementación:
           <a href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab/blob/develop/src/main/java/dev/jpje/rfidmqtt/llrp/Llrp.java" target="_blank" rel="noopener">Llrp.java</a>
           · <a href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab/blob/develop/src/main/java/dev/jpje/rfidmqtt/llrp/LlrpMessages.java" target="_blank" rel="noopener">LlrpMessages.java</a>
-          · API: <code>GET /api/education/llrp/{hex}</code></p>
+          · API: <code>GET /api/learning/llrp/{hex}</code></p>
       </div>
     </div>
 
@@ -385,12 +385,12 @@
         <p class="source-link">Implementación Java:
           <a href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab/blob/develop/src/main/java/dev/jpje/rfidmqtt/llrp/LlrpMessages.java" target="_blank" rel="noopener">LlrpMessages.java</a>
           · <a href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab/blob/develop/src/main/java/dev/jpje/rfidmqtt/llrp/RoSpecStateMachine.java" target="_blank" rel="noopener">RoSpecStateMachine.java</a>
-          · API: <code>GET /api/education/llrp/rospec?roSpecId=1</code></p>
+          · API: <code>GET /api/learning/llrp/rospec?roSpecId=1</code></p>
       </div>
     </div>
 
     <div class="kit">
-      <h2 class="kit-title">Esquema de la ROSpec y del informe <span class="badge">API: /api/education/llrp/schema</span></h2>
+      <h2 class="kit-title">Esquema de la ROSpec y del informe <span class="badge">API: /api/learning/llrp/schema</span></h2>
       <div class="grid2">
         <div id="rospecSchema"></div>
         <div>
@@ -569,9 +569,9 @@
               <tr><td><code>llrp</code></td><td><a href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab/blob/develop/src/main/java/dev/jpje/rfidmqtt/llrp/Llrp.java" target="_blank" rel="noopener"><code>Llrp</code></a>, <a href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab/blob/develop/src/main/java/dev/jpje/rfidmqtt/llrp/LlrpMessages.java" target="_blank" rel="noopener"><code>LlrpMessages</code></a>, <code>TagRead</code></td><td>Cabecera de 10 bytes, parámetros TLV/TV, mensajes de inventario y parseo de informes.</td></tr>
               <tr><td><code>reader</code></td><td><a href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab/blob/develop/src/main/java/dev/jpje/rfidmqtt/reader/VirtualLlrpReader.java" target="_blank" rel="noopener"><code>VirtualLlrpReader</code></a>, <code>Scenario</code>, <code>VirtualTag</code></td><td>Servidor LLRP emulado: campo RF, potencia, filtro Select, ROSpec y línea temporal reproducible.</td></tr>
               <tr><td><code>bridge</code></td><td><a href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab/blob/develop/src/main/java/dev/jpje/rfidmqtt/bridge/LlrpClient.java" target="_blank" rel="noopener"><code>LlrpClient</code></a>, <a href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab/blob/develop/src/main/java/dev/jpje/rfidmqtt/bridge/MqttGateway.java" target="_blank" rel="noopener"><code>MqttGateway</code></a></td><td>Cliente LLRP (host) y puente MQTT 5 con LWT, retained, comandos y simulación.</td></tr>
-              <tr><td><code>education</code></td><td><code>EducationController</code>, <code>EpcEducationService</code>, <code>LlrpEducationService</code></td><td>API didáctica: desglosa EPC y tramas LLRP para el panel y esta academia.</td></tr>
+              <tr><td><code>learning</code></td><td><code>LearningController</code>, <code>EpcLearningService</code>, <code>LlrpLearningService</code></td><td>API didáctica: desglosa EPC y tramas LLRP para el panel y esta ruta interactiva.</td></tr>
               <tr><td>raíz</td><td><code>LabRuntime</code>, <code>LabProperties</code>, <code>LabConfiguration</code>, <code>LabInfoController</code></td><td>Arranque por lector (réplica configuración → trío de beans) y defaults de UI/despliegue.</td></tr>
-              <tr><td><code>static</code></td><td><code>app.js</code>, <code>academy/</code></td><td>Panel MQTT por WebSocket y esta academia estática sin build.</td></tr>
+              <tr><td><code>static</code></td><td><code>app.js</code>, <code>learn/</code></td><td>Panel MQTT por WebSocket y esta ruta interactiva estática sin build.</td></tr>
             </tbody>
           </table>
         </div>
@@ -685,7 +685,7 @@ public void onReads(List&lt;TagRead&gt; reads) {
 </footer>
 
 <script src="panel-link.js"></script>
-<script src="academy.js"></script>
+<script src="learning.js"></script>
 <script src="epc.js"></script>
 <script src="llrp.js"></script>
 <script src="rospec.js"></script>

@@ -203,10 +203,10 @@
     }
     box.replaceChildren();
     ROSPEC_STATES.forEach((name, index) => {
-      const pill = window.Academy.mk('span', `state-pill${name === state ? ' current' : ''}`, name);
+      const pill = window.Learning.mk('span', `state-pill${name === state ? ' current' : ''}`, name);
       box.append(pill);
       if (index < ROSPEC_STATES.length - 1) {
-        box.append(window.Academy.mk('span', 'state-arrow', '→'));
+        box.append(window.Learning.mk('span', 'state-arrow', '→'));
       }
     });
   }
@@ -218,14 +218,14 @@
     }
     box.replaceChildren();
     if (!logs.length) {
-      box.append(window.Academy.mk('div', 'log-empty', 'Pulsa un comando para recorrer la máquina de estados.'));
+      box.append(window.Learning.mk('div', 'log-empty', 'Pulsa un comando para recorrer la máquina de estados.'));
       return;
     }
     logs.forEach((line) => {
-      const row = window.Academy.mk('div', `log-line ${line.css || ''}`);
-      row.append(window.Academy.mk('time', null, line.time),
-        window.Academy.mk('span', 'kind', line.kind),
-        window.Academy.mk('span', 'text', line.text));
+      const row = window.Learning.mk('div', `log-line ${line.css || ''}`);
+      row.append(window.Learning.mk('time', null, line.time),
+        window.Learning.mk('span', 'kind', line.kind),
+        window.Learning.mk('span', 'text', line.text));
       box.append(row);
     });
   }
@@ -271,10 +271,10 @@
       return;
     }
     box.replaceChildren();
-    const head = window.Academy.mk('div', 'result-head');
-    head.append(window.Academy.mk('span', 'badge ok', 'ADD_ROSPEC'),
-      window.Academy.mk('code', null, hex));
-    const meta = window.Academy.mk('p', 'source-link',
+    const head = window.Learning.mk('div', 'result-head');
+    head.append(window.Learning.mk('span', 'badge ok', 'ADD_ROSPEC'),
+      window.Learning.mk('code', null, hex));
+    const meta = window.Learning.mk('p', 'source-link',
       `ROSpecID ${id} · ${hex.length / 2} bytes · cabecera 10 B + ROSpec TLV ${hex.length / 2 - 10} B`);
     box.append(head, meta);
   }
@@ -294,17 +294,17 @@
       details.open = true;
     }
     const summary = document.createElement('summary');
-    summary.append(window.Academy.mk('span', 'tag-pill', `${param.kind} ${param.type}`),
-      window.Academy.mk('b', null, param.name));
+    summary.append(window.Learning.mk('span', 'tag-pill', `${param.kind} ${param.type}`),
+      window.Learning.mk('b', null, param.name));
     details.append(summary);
-    details.append(window.Academy.mk('p', 'muted compact', param.summary));
+    details.append(window.Learning.mk('p', 'muted compact', param.summary));
     if (param.fields.length) {
       const table = document.createElement('table');
       table.className = 'data';
       const tbody = document.createElement('tbody');
       param.fields.forEach(([name, format]) => {
         const tr = document.createElement('tr');
-        tr.append(window.Academy.mk('td', null, name), window.Academy.mk('td', null, format));
+        tr.append(window.Learning.mk('td', null, name), window.Learning.mk('td', null, format));
         tbody.append(tr);
       });
       table.append(tbody);
@@ -335,31 +335,31 @@
     const headBody = document.createElement('tbody');
     SCHEMA.header.forEach(([name, bits, why]) => {
       const tr = document.createElement('tr');
-      tr.append(window.Academy.mk('td', null, name), window.Academy.mk('td', null, bits),
-        window.Academy.mk('td', null, why));
+      tr.append(window.Learning.mk('td', null, name), window.Learning.mk('td', null, bits),
+        window.Learning.mk('td', null, why));
       headBody.append(tr);
     });
     headTable.append(headBody);
     const headWrap = document.createElement('div');
     headWrap.className = 'table-wrap';
     headWrap.append(headTable);
-    treeBox.append(window.Academy.mk('h3', 'minor-title', 'Cabecera LLRP (10 bytes)'), headWrap);
-    treeBox.append(window.Academy.mk('h3', 'minor-title', 'Árbol de parámetros de ADD_ROSPEC'));
+    treeBox.append(window.Learning.mk('h3', 'minor-title', 'Cabecera LLRP (10 bytes)'), headWrap);
+    treeBox.append(window.Learning.mk('h3', 'minor-title', 'Árbol de parámetros de ADD_ROSPEC'));
     renderParam(treeBox, SCHEMA.roSpec, true);
 
     msgBox.replaceChildren();
-    msgBox.append(window.Academy.mk('h3', 'minor-title', 'Mensajes del ciclo de vida'));
+    msgBox.append(window.Learning.mk('h3', 'minor-title', 'Mensajes del ciclo de vida'));
     const msgTable = document.createElement('table');
     msgTable.className = 'data';
     const thead = document.createElement('thead');
     const hrow = document.createElement('tr');
-    ['Tipo', 'Mensaje', 'Dirección'].forEach((t) => hrow.append(window.Academy.mk('th', null, t)));
+    ['Tipo', 'Mensaje', 'Dirección'].forEach((t) => hrow.append(window.Learning.mk('th', null, t)));
     thead.append(hrow);
     const msgBody = document.createElement('tbody');
     SCHEMA.messages.forEach(([type, name, dir]) => {
       const tr = document.createElement('tr');
-      tr.append(window.Academy.mk('td', null, type), window.Academy.mk('td', null, name),
-        window.Academy.mk('td', null, dir));
+      tr.append(window.Learning.mk('td', null, type), window.Learning.mk('td', null, name),
+        window.Learning.mk('td', null, dir));
       msgBody.append(tr);
     });
     msgTable.append(thead, msgBody);
@@ -369,18 +369,18 @@
     msgBox.append(msgWrap);
 
     tvBox.replaceChildren();
-    tvBox.append(window.Academy.mk('h3', 'minor-title', 'Campos TV de TagReportData'));
+    tvBox.append(window.Learning.mk('h3', 'minor-title', 'Campos TV de TagReportData'));
     const tvTable = document.createElement('table');
     tvTable.className = 'data';
     const tvHead = document.createElement('thead');
     const tvRow = document.createElement('tr');
-    ['TV', 'Tipo', 'Bytes', 'Significado'].forEach((t) => tvRow.append(window.Academy.mk('th', null, t)));
+    ['TV', 'Tipo', 'Bytes', 'Significado'].forEach((t) => tvRow.append(window.Learning.mk('th', null, t)));
     tvHead.append(tvRow);
     const tvBody = document.createElement('tbody');
     SCHEMA.tv.forEach(([name, type, bytes, what]) => {
       const tr = document.createElement('tr');
-      tr.append(window.Academy.mk('td', null, name), window.Academy.mk('td', null, type),
-        window.Academy.mk('td', null, bytes), window.Academy.mk('td', null, what));
+      tr.append(window.Learning.mk('td', null, name), window.Learning.mk('td', null, type),
+        window.Learning.mk('td', null, bytes), window.Learning.mk('td', null, what));
       tvBody.append(tr);
     });
     tvTable.append(tvHead, tvBody);
@@ -407,16 +407,16 @@
     const thead = document.createElement('thead');
     const hrow = document.createElement('tr');
     ['Paso', 'Comando', 'Tipo', 'Estado esperado', 'Bytes (hex)', 'Explicación']
-      .forEach((t) => hrow.append(window.Academy.mk('th', null, t)));
+      .forEach((t) => hrow.append(window.Learning.mk('th', null, t)));
     thead.append(hrow);
     const tbody = document.createElement('tbody');
     frames.forEach((frame) => {
       const tr = document.createElement('tr');
       const hexCell = document.createElement('td');
-      hexCell.append(window.Academy.mk('code', null, frame.hex));
-      tr.append(window.Academy.mk('td', null, frame.step), window.Academy.mk('td', null, frame.command),
-        window.Academy.mk('td', null, frame.type), window.Academy.mk('td', null, frame.expectedState),
-        hexCell, window.Academy.mk('td', null, frame.explanation));
+      hexCell.append(window.Learning.mk('code', null, frame.hex));
+      tr.append(window.Learning.mk('td', null, frame.step), window.Learning.mk('td', null, frame.command),
+        window.Learning.mk('td', null, frame.type), window.Learning.mk('td', null, frame.expectedState),
+        hexCell, window.Learning.mk('td', null, frame.explanation));
       tbody.append(tr);
     });
     table.append(thead, tbody);
@@ -448,7 +448,7 @@
       return;
     }
     try {
-      const response = await fetch(`/api/education/llrp/rospec?roSpecId=${id}`);
+      const response = await fetch(`/api/learning/llrp/rospec?roSpecId=${id}`);
       if (!response.ok || request !== planRequest) {
         return;
       }
@@ -469,7 +469,7 @@
         badge.className = `badge ${matches ? 'ok' : 'warn'}`;
       }
     } catch (e) {
-      // GitHub Pages o sin backend: se queda el plan estático validado por check-academy.
+      // GitHub Pages o sin backend: se queda el plan estático validado por check-learning.
     }
   }
 
@@ -493,7 +493,7 @@
       if (!hex) {
         return;
       }
-      window.Academy.showTab('llrp', true);
+      window.Learning.showTab('llrp', true);
       if (window.LlrpLab && window.LlrpLab.analyzeHex) {
         window.LlrpLab.analyzeHex(hex);
       }

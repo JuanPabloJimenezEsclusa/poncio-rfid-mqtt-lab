@@ -1,4 +1,4 @@
-package dev.jpje.rfidmqtt.education;
+package dev.jpje.rfidmqtt.learning;
 
 import static dev.jpje.rfidmqtt.llrp.Llrp.*;
 
@@ -13,7 +13,7 @@ import java.util.Set;
  * Decodes an LLRP frame into its header fields and TLV/TV parameter tree so a human
  * can compare the bytes on the wire with the tables of the LLRP 1.0.1 specification.
  */
-public class LlrpEducationService {
+public class LlrpLearningService {
 
   private static final HexFormat HEX = HexFormat.of().withUpperCase();
 
@@ -84,6 +84,10 @@ public class LlrpEducationService {
 
   public record Parameter(String kind, int type, String name, int offset, int length,
                           String valueHex, String summary, List<Parameter> children) {
+
+    public Parameter {
+      children = children == null ? List.of() : List.copyOf(children);
+    }
   }
 
   public record LlrpExplanation(
@@ -101,6 +105,12 @@ public class LlrpEducationService {
       String bodyHex,
       List<Parameter> parameters,
       List<String> warnings) {
+
+    public LlrpExplanation {
+      header = header == null ? List.of() : List.copyOf(header);
+      parameters = parameters == null ? List.of() : List.copyOf(parameters);
+      warnings = warnings == null ? List.of() : List.copyOf(warnings);
+    }
   }
 
   public LlrpExplanation explain(final String rawHex) {

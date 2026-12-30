@@ -1,28 +1,29 @@
-package dev.jpje.rfidmqtt.education;
+package dev.jpje.rfidmqtt.learning;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.HexFormat;
+import java.util.List;
+
 import dev.jpje.rfidmqtt.llrp.Llrp;
 import dev.jpje.rfidmqtt.llrp.LlrpMessages;
 import dev.jpje.rfidmqtt.llrp.TagRead;
-import java.util.HexFormat;
-import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-class EducationControllerTest {
+class LearningControllerTest {
 
-  private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new EducationController()).build();
-  private final EpcEducationService epc = new EpcEducationService();
-  private final LlrpEducationService llrp = new LlrpEducationService();
+  private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new LearningController()).build();
+  private final EpcLearningService epc = new EpcLearningService();
+  private final LlrpLearningService llrp = new LlrpLearningService();
 
   @Test
   void explainsTheGs1ExampleAndRejectsBadHex() throws Exception {
-    mvc.perform(get("/api/education/epc/3074257BF7194E4000001A85"))
+    mvc.perform(get("/api/learning/epc/3074257BF7194E4000001A85"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.sgtin96").value(true))
         .andExpect(jsonPath("$.tagUri").value("urn:epc:tag:sgtin-96:3.0614141.812345.6789"))
@@ -34,14 +35,14 @@ class EducationControllerTest {
     assertThat(notSgtin.error()).contains("Not an SGTIN-96");
     assertThat(notSgtin.segments()).isEmpty();
 
-    mvc.perform(get("/api/education/epc/1234"))
+    mvc.perform(get("/api/learning/epc/1234"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.error").exists());
   }
 
   @Test
   void decodesLlrpHeaderAndNestedParameters() throws Exception {
-    mvc.perform(get("/api/education/llrp/04160000000E0000002A00000001"))
+    mvc.perform(get("/api/learning/llrp/04160000000E0000002A00000001"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.version").value(1))
         .andExpect(jsonPath("$.messageType").value(Llrp.START_ROSPEC))
@@ -58,14 +59,14 @@ class EducationControllerTest {
     assertThat(explanation.messageName()).isEqualTo("RO_ACCESS_REPORT");
     assertThat(explanation.parameters()).hasSize(1);
     assertThat(explanation.parameters().getFirst().children())
-        .extracting(LlrpEducationService.Parameter::name)
+        .extracting(LlrpLearningService.Parameter::name)
         .contains("EPC-96", "AntennaID", "PeakRSSI", "TagSeenCount", "ROSpecID");
 
     final byte[] addRoSpec = Llrp.encode(new Llrp.Message(Llrp.ADD_ROSPEC, 1, LlrpMessages.addRoSpecBody(7)));
     final var add = llrp.explain(HexFormat.of().formatHex(addRoSpec));
     assertThat(add.parameters().getFirst().summary()).contains("ROSpecID = 7");
     assertThat(add.parameters().getFirst().children())
-        .extracting(LlrpEducationService.Parameter::name)
+        .extracting(LlrpLearningService.Parameter::name)
         .contains("ROBoundarySpec", "AISpec", "ROReportSpec");
 
     final byte[] disable = Llrp.encode(new Llrp.Message(Llrp.DISABLE_ROSPEC, 8, Llrp.roSpecIdBody(7)));
@@ -94,7 +95,7 @@ class EducationControllerTest {
     assertThat(schema.lifecycle()).containsSubsequence("ADD_ROSPEC", "ENABLE_ROSPEC",
         "START_ROSPEC", "STOP_ROSPEC", "DISABLE_ROSPEC");
 
-    mvc.perform(get("/api/education/llrp/schema"))
+    mvc.perform(get("/api/learning/llrp/schema"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.protocol").value("LLRP 1.0.1"))
         .andExpect(jsonPath("$.parameters[0].name").value("ROSpec"))
@@ -116,21 +117,21 @@ class EducationControllerTest {
     final var decoded = llrp.explain(add.hex());
     assertThat(decoded.parameters().getFirst().summary()).contains("ROSpecID = 7");
     assertThat(decoded.parameters().getFirst().children())
-        .extracting(LlrpEducationService.Parameter::name)
+        .extracting(LlrpLearningService.Parameter::name)
         .containsExactly("ROBoundarySpec", "AISpec", "ROReportSpec");
     final var disable = llrp.explain(plan.frames().get(5).hex());
     assertThat(disable.messageName()).isEqualTo("DISABLE_ROSPEC");
     assertThat(disable.parameters().getFirst().summary()).isEqualTo("7");
     assertThat(plan.stateMachine().transitions()).hasSize(4);
 
-    mvc.perform(get("/api/education/llrp/rospec").param("roSpecId", "7"))
+    mvc.perform(get("/api/learning/llrp/rospec").param("roSpecId", "7"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.roSpecId").value(7))
         .andExpect(jsonPath("$.frames.length()").value(7))
         .andExpect(jsonPath("$.frames[1].messageName").value("ADD_ROSPEC"))
         .andExpect(jsonPath("$.addRoSpecHex").value(add.hex()));
 
-    mvc.perform(get("/api/education/llrp/rospec").param("roSpecId", "0"))
+    mvc.perform(get("/api/learning/llrp/rospec").param("roSpecId", "0"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.error").exists());
   }
@@ -145,9 +146,9 @@ class EducationControllerTest {
     assertThat(wrongVersion.versionValid()).isFalse();
     assertThat(wrongVersion.warnings()).anyMatch(warning -> warning.contains("Versión"));
 
-    mvc.perform(get("/api/education/llrp/zz"))
+    mvc.perform(get("/api/learning/llrp/zz"))
         .andExpect(status().isBadRequest());
-    mvc.perform(get("/api/education/llrp/0416"))
+    mvc.perform(get("/api/learning/llrp/0416"))
         .andExpect(status().isBadRequest());
   }
 }

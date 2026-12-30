@@ -1,4 +1,4 @@
-package dev.jpje.rfidmqtt.education;
+package dev.jpje.rfidmqtt.learning;
 
 import java.util.Map;
 
@@ -11,23 +11,23 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Small Java endpoints behind the teaching tools of the panel and academy. */
+/** Small Java endpoints behind the teaching tools of the panel and interactive route. */
 @RestController
-@RequestMapping("/api/education")
-public class EducationController {
+@RequestMapping("/api/learning")
+public class LearningController {
 
-  private final EpcEducationService epc = new EpcEducationService();
-  private final LlrpEducationService llrp = new LlrpEducationService();
+  private final EpcLearningService epc = new EpcLearningService();
+  private final LlrpLearningService llrp = new LlrpLearningService();
   private final LlrpSchemaService schema = new LlrpSchemaService();
   private final RoSpecLabService roSpecLab = new RoSpecLabService();
 
   @GetMapping("/epc/{hex}")
-  public EpcEducationService.EpcExplanation epc(final @PathVariable String hex) {
+  public EpcLearningService.EpcExplanation epc(final @PathVariable String hex) {
     return epc.explain(hex);
   }
 
   @GetMapping("/llrp/{hex}")
-  public LlrpEducationService.LlrpExplanation llrp(final @PathVariable String hex) {
+  public LlrpLearningService.LlrpExplanation llrp(final @PathVariable String hex) {
     return llrp.explain(hex);
   }
 

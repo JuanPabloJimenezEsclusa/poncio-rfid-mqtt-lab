@@ -2,7 +2,7 @@
 
 // Test de autoevaluación: 13 preguntas con explicación y enlace de repaso.
 (function () {
-  const { mk } = window.Academy;
+  const { mk } = window.Learning;
   const QUESTIONS = [
     {
       id: 'epc-len', question: '¿Cuántos bits tiene un EPC?',
@@ -103,9 +103,9 @@
     },
     {
       id: 'java-link', question: '¿Qué clase Java conecta un EPC hexadecimal con una URI GS1 legible?',
-      options: ['VirtualLlrpReader', 'Sgtin96', 'LabProperties', 'LlrpEducationService'], answer: 1,
+      options: ['VirtualLlrpReader', 'Sgtin96', 'LabProperties', 'LlrpLearningService'], answer: 1,
       lesson: 'java',
-      why: 'Sgtin96.fromHex(hex).tagUri() parsea los 96 bits y devuelve urn:epc:tag:sgtin-96:... . MqttGateway la usa al convertir cada TagRead a JSON y EducationController la expone en /api/education/epc/{hex}.',
+      why: 'Sgtin96.fromHex(hex).tagUri() parsea los 96 bits y devuelve urn:epc:tag:sgtin-96:... . MqttGateway la usa al convertir cada TagRead a JSON y LearningController la expone en /api/learning/epc/{hex}.',
     },
   ];
 
@@ -177,7 +177,7 @@
         link.href = `#${question.lesson}`;
         link.addEventListener('click', (event) => {
           event.preventDefault();
-          window.Academy.showTab(question.lesson, true);
+          window.Learning.showTab(question.lesson, true);
         });
         explanation.append(link);
       } else {

@@ -3,14 +3,15 @@ package dev.jpje.rfidmqtt;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import dev.jpje.rfidmqtt.llrp.Llrp;
-import dev.jpje.rfidmqtt.llrp.LlrpMessages;
-import dev.jpje.rfidmqtt.llrp.TagRead;
 import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
 import java.io.IOException;
 import java.util.HexFormat;
 import java.util.List;
+
+import dev.jpje.rfidmqtt.llrp.Llrp;
+import dev.jpje.rfidmqtt.llrp.LlrpMessages;
+import dev.jpje.rfidmqtt.llrp.TagRead;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -20,6 +21,16 @@ import org.junit.jupiter.api.Test;
 class LlrpWireFormatTest {
 
   private static final HexFormat HEX = HexFormat.of().withUpperCase();
+
+  @Test
+  void messageCopiesPayloadOnEntryAndExit() {
+    final byte[] raw = {1, 2};
+    final var message = new Llrp.Message(Llrp.KEEPALIVE, 1, raw);
+    raw[0] = 9;
+    final byte[] returned = message.body();
+    returned[1] = 9;
+    assertThat(message.body()).containsExactly(1, 2);
+  }
 
   @Test
   void headerAndStartRoSpecOnTheWire() {

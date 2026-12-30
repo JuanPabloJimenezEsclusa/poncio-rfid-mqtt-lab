@@ -1,6 +1,6 @@
 'use strict';
 
-// Enlaces de la academia al panel: local y Render siempre visibles; local solo activo si responde.
+// Enlaces de la ruta interactiva al panel: local y Render siempre visibles; local solo activo si responde.
 (function () {
   const LOCAL_LAB_URL = 'http://localhost:8080/';
   const RENDER_LAB_URL = 'https://poncio-rfid-mqtt-lab.onrender.com/';

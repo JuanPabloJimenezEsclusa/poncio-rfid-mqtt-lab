@@ -1,8 +1,8 @@
 'use strict';
 
-// Réplica didáctica de LlrpEducationService.java: cabecera de 10 bytes y árbol TLV/TV.
+// Réplica didáctica de LlrpLearningService.java: cabecera de 10 bytes y árbol TLV/TV.
 (function () {
-  const { mk } = window.Academy;
+  const { mk } = window.Learning;
   const HEADER_LEN = 10;
   const MESSAGE_NAMES = {
     4: 'CLOSE_CONNECTION_RESPONSE', 14: 'CLOSE_CONNECTION', 20: 'ADD_ROSPEC', 21: 'DELETE_ROSPEC',

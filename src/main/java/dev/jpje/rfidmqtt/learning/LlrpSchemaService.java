@@ -1,4 +1,4 @@
-package dev.jpje.rfidmqtt.education;
+package dev.jpje.rfidmqtt.learning;
 
 import static dev.jpje.rfidmqtt.llrp.Llrp.*;
 
@@ -29,6 +29,11 @@ public class LlrpSchemaService {
 
   public record ParamSpec(int type, String name, String encoding, String summary,
                           List<FieldSpec> fields, List<ParamSpec> children) {
+
+    public ParamSpec {
+      fields = fields == null ? List.of() : List.copyOf(fields);
+      children = children == null ? List.of() : List.copyOf(children);
+    }
   }
 
   public record MessageSpec(int type, String name, String direction, String summary,
@@ -42,11 +47,45 @@ public class LlrpSchemaService {
                              List<Transition> transitions,
                              Map<String, List<String>> legalCommands,
                              Map<String, List<String>> illegalHints) {
+
+    public StateMachine {
+      states = states == null ? List.of() : List.copyOf(states);
+      transitions = transitions == null ? List.of() : List.copyOf(transitions);
+      legalCommands = copyCommands(legalCommands);
+      illegalHints = copyCommands(illegalHints);
+    }
+
+    private static Map<String, List<String>> copyCommands(final Map<String, List<String>> commands) {
+      if (commands == null) {
+        return Map.of();
+      }
+      final Map<String, List<String>> copy = new LinkedHashMap<>();
+      commands.forEach((key, value) -> copy.put(key, value == null ? List.of() : List.copyOf(value)));
+      return Map.copyOf(copy);
+    }
+
+    @Override
+    public Map<String, List<String>> legalCommands() {
+      return Map.copyOf(legalCommands);
+    }
+
+    @Override
+    public Map<String, List<String>> illegalHints() {
+      return Map.copyOf(illegalHints);
+    }
   }
 
   public record Schema(String protocol, List<FieldSpec> header, List<MessageSpec> messages,
                        List<ParamSpec> parameters, List<TvSpec> reportTvFields,
                        StateMachine roSpecStateMachine, List<String> lifecycle) {
+
+    public Schema {
+      header = header == null ? List.of() : List.copyOf(header);
+      messages = messages == null ? List.of() : List.copyOf(messages);
+      parameters = parameters == null ? List.of() : List.copyOf(parameters);
+      reportTvFields = reportTvFields == null ? List.of() : List.copyOf(reportTvFields);
+      lifecycle = lifecycle == null ? List.of() : List.copyOf(lifecycle);
+    }
   }
 
   public Schema schema() {

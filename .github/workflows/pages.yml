@@ -20,11 +20,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Check static academy
-        run: node scripts/check-academy.mjs
+      - name: Check interactive route
+        run: node scripts/check-learning.mjs
 
       - name: Stamp asset versions
-        run: node scripts/stamp-academy-assets.mjs
+        run: node scripts/stamp-learning-assets.mjs
 
       - uses: actions/setup-java@v6
         with:
@@ -38,7 +38,7 @@ jobs:
       - name: Assemble Pages artifact
         run: |
           mkdir -p _site/site
-          cp -R src/main/resources/static/academy/. _site/
+          cp -R src/main/resources/static/learn/. _site/
           cp -R target/site/. _site/site/
 
       - name: Configure Pages
