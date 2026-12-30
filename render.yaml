@@ -1,4 +1,4 @@
-# Demo gratuita en Render: un único contenedor Spring Boot sirve el panel y la academia,
+# Demo en Render: un único contenedor Spring Boot sirve el panel y la academia,
 # y se conecta al broker público EMQX por TCP; el navegador lo hace por WSS.
 # Para tu propio despliegue, cambia LAB_MQTT_TOPIC_ROOT por una raíz única.
 services:

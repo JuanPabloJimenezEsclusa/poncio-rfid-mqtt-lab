@@ -1,9 +1,10 @@
 package dev.jpje.rfidmqtt.education;
 
-import dev.jpje.rfidmqtt.epc.Sgtin96;
 import java.math.BigInteger;
 import java.util.List;
 import java.util.Locale;
+
+import dev.jpje.rfidmqtt.epc.Sgtin96;
 
 /**
  * Explains a 96-bit EPC in the same terms as the SGTIN-96 diagram of the lab:

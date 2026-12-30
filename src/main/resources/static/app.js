@@ -20,6 +20,14 @@ const state = {
 let pendingTimer = 0;
 
 const GUIDE_KEY = 'poncio-rfid-lab-guide';
+const GUIDE_RESET_MS = 3000;
+let guideResetTimer = 0;
+
+function updateGuideProgress() {
+  const all = document.querySelectorAll('#guideSteps li');
+  const done = document.querySelectorAll('#guideSteps li.done').length;
+  $('guideProgress').textContent = `${done}/${all.length}`;
+}
 
 function completeStep(key) {
   const item = document.querySelector(`#guideSteps [data-step="${key}"]`);
@@ -27,9 +35,7 @@ function completeStep(key) {
     return;
   }
   item.classList.add('done');
-  const all = document.querySelectorAll('#guideSteps li');
-  const done = document.querySelectorAll('#guideSteps li.done').length;
-  $('guideProgress').textContent = `${done}/${all.length}`;
+  updateGuideProgress();
   try {
     const saved = new Set(JSON.parse(localStorage.getItem(GUIDE_KEY) || '[]'));
     saved.add(key);
@@ -48,12 +54,38 @@ function restoreGuide() {
         item.classList.add('done');
       }
     });
-    const all = document.querySelectorAll('#guideSteps li');
-    const done = document.querySelectorAll('#guideSteps li.done').length;
-    $('guideProgress').textContent = `${done}/${all.length}`;
   } catch (e) {
     /* ignore corrupted storage */
   }
+  updateGuideProgress();
+}
+
+function cancelGuideReset() {
+  clearTimeout(guideResetTimer);
+  const button = $('resetGuide');
+  delete button.dataset.confirm;
+  button.classList.remove('is-confirming');
+  button.textContent = 'Reiniciar ruta';
+}
+
+function resetGuide() {
+  const button = $('resetGuide');
+  if (button.dataset.confirm !== 'true') {
+    button.dataset.confirm = 'true';
+    button.classList.add('is-confirming');
+    button.textContent = '¿Reiniciar? Pulsa otra vez';
+    guideResetTimer = setTimeout(cancelGuideReset, GUIDE_RESET_MS);
+    return;
+  }
+  cancelGuideReset();
+  document.querySelectorAll('#guideSteps li.done').forEach((item) => item.classList.remove('done'));
+  try {
+    localStorage.removeItem(GUIDE_KEY);
+  } catch (e) {
+    /* storage unavailable: only the visible progress is cleared */
+  }
+  updateGuideProgress();
+  $('guideResetStatus').textContent = 'Ruta de aprendizaje reiniciada.';
 }
 
 const root = () => ($('root').value || 'rfid').trim().replace(/\/+$/, '');
@@ -652,6 +684,7 @@ $('resetTags').onclick = () => {
   state.reads = [];
   state.dirty = true;
 };
+$('resetGuide').onclick = resetGuide;
 $('reader').onchange = () => {
   renderReaderState(state.readers.get(reader()) || {});
   renderField();

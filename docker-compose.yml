@@ -66,7 +66,7 @@ services:
     volumes:
       - ./deploy/observability/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
       - tsdb-data:/var/lib/postgresql
-    networks: [rfid-lab] # sin puerto publicado: se entra por red o con docker compose exec
+    networks: [rfid-lab]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U lab -d lab"]
       interval: 10s
@@ -97,7 +97,6 @@ services:
     logging: *logs
     deploy:
       resources:
-        # 512 MB mata a Grafana 13 a mitad de carga (OOM, exit 137) y los paneles quedan vacios
         limits: {cpus: "1", memory: 1G}
 
 volumes:

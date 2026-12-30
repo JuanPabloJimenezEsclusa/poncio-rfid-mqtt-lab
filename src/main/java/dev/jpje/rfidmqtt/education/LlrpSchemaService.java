@@ -2,12 +2,13 @@ package dev.jpje.rfidmqtt.education;
 
 import static dev.jpje.rfidmqtt.llrp.Llrp.*;
 
-import dev.jpje.rfidmqtt.llrp.RoSpecState;
-import dev.jpje.rfidmqtt.llrp.RoSpecStateMachine;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+
+import dev.jpje.rfidmqtt.llrp.RoSpecState;
+import dev.jpje.rfidmqtt.llrp.RoSpecStateMachine;
 
 /**
  * Machine-readable LLRP 1.0.1 schema for the teaching tools: header, messages, ROSpec parameter

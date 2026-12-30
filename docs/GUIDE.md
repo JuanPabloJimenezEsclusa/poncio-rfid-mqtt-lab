@@ -1,4 +1,4 @@
-# Guía docente · RFID ↔ MQTT con Java
+# Guía · RFID ↔ MQTT con Java
 
 Esta guía acompaña a la [academia interactiva](../src/main/resources/static/academy/index.html) y al
 [README](../README.md). Está pensada para impartir un taller de 45–90 minutos, una unidad didáctica de
@@ -53,7 +53,7 @@ Al terminar, el estudiante debería poder:
 | 12–19 min | **LLRP:** abrir `START_ROSPEC` y `RO_ACCESS_REPORT`; pedir que localicen el EPC dentro del hex | Parejas; puesta en común de offsets y bytes |
 | 19–27 min | **ROSpec:** recorrer las cuatro transiciones legales, provocar un error y construir `ADD_ROSPEC` | Simulador de la pestaña ROSpec; comparar con `RoSpecStateMachine` |
 | 27–36 min | **MQTT:** simular el arranque, publicar un comando, activar LWT y suscribir un cliente nuevo | Demostración guiada + predicción “¿quién recibe qué?” |
-| 36–42 min | **Java:** recorrer la pipeline y abrir una clase real; relacionar cada etapa con su archivo | Explicación del docente con preguntas |
+| 36–42 min | **Java:** recorrer la pipeline y abrir una clase real; relacionar cada etapa con su archivo | Explicación guiada con preguntas |
 | 42–45 min | **Retos:** test de conceptos y uno o dos retos de laboratorio | Individual; comentar errores frecuentes |
 
 ### Variante de 90 minutos o dos sesiones
@@ -123,7 +123,7 @@ Al terminar, el estudiante debería poder:
 | `ADD_ROSPEC` malformada | Falta un hijo obligatorio o una longitud no cuadra | La validación devuelve `M_FieldError`; comparar con el esquema de `/api/education/llrp/schema` |
 | Tras bajar la potencia casi no hay lecturas | Potencia de 6 dBm reduce alcance y RSSI | Subir potencia o usar `sim {"action":"power","antenna":0,"dbm":27}` |
 
-## 9. Recursos del repositorio para el docente
+## 9. Recursos del repositorio
 
 - **Academia estática:** `src/main/resources/static/academy/` (sirve en GitHub Pages y en `/academy/`).
 - **Contrato técnico y diagramas:** [README](../README.md).
@@ -133,7 +133,7 @@ Al terminar, el estudiante debería poder:
 - **Vector del estándar GS1:** `src/test/java/dev/jpje/rfidmqtt/Sgtin96Test.java`.
 - **Contrato MQTT real:** `src/test/java/dev/jpje/rfidmqtt/MqttContractTest.java`.
 - **API didáctica:** `src/main/java/dev/jpje/rfidmqtt/education/`.
-- **Despliegue gratuito:** `render.yaml` y `.github/workflows/pages.yml`.
+- **Despliegue:** `render.yaml` y `.github/workflows/pages.yml`.
 
 ## 10. Licencia
 

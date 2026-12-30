@@ -1,11 +1,17 @@
 package dev.jpje.rfidmqtt.education;
 
-import static dev.jpje.rfidmqtt.llrp.Llrp.*;
+import static dev.jpje.rfidmqtt.llrp.Llrp.ADD_ROSPEC;
+import static dev.jpje.rfidmqtt.llrp.Llrp.DELETE_ROSPEC;
+import static dev.jpje.rfidmqtt.llrp.Llrp.DISABLE_ROSPEC;
+import static dev.jpje.rfidmqtt.llrp.Llrp.ENABLE_ROSPEC;
+import static dev.jpje.rfidmqtt.llrp.Llrp.START_ROSPEC;
+import static dev.jpje.rfidmqtt.llrp.Llrp.STOP_ROSPEC;
+
+import java.util.HexFormat;
+import java.util.List;
 
 import dev.jpje.rfidmqtt.llrp.Llrp;
 import dev.jpje.rfidmqtt.llrp.LlrpMessages;
-import java.util.HexFormat;
-import java.util.List;
 
 /**
  * Builds the exact frames of a complete ROSpec lifecycle so a learner can inspect each command

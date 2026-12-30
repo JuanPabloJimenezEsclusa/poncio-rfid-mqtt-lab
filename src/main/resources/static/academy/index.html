@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Academia interactiva RFID ↔ MQTT: aprende EPC SGTIN-96, LLRP y MQTT 5 con Java como lenguaje vinculante.">
 <title>Academia RFID ↔ MQTT · poncio-rfid-mqtt-lab</title>
+<script src="theme.js"></script>
 <link rel="stylesheet" href="academy.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231a56db'/%3E%3Cpath d='M8 11h16M8 16h10M8 21h6' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3Ccircle cx='23' cy='21' r='2.6' fill='%239ec5ff'/%3E%3C/svg%3E">
 </head>
@@ -34,6 +35,7 @@
         <a class="switch-link" href="https://poncio-rfid-mqtt-lab.onrender.com/" data-panel-access="render">Render</a>
       </div>
       <a class="ghost-link" href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab" data-repo-link target="_blank" rel="noopener">GitHub</a>
+      <button class="theme-toggle" type="button" data-theme-toggle aria-label="Cambiar a modo oscuro" title="Cambiar a modo oscuro"></button>
     </div>
   </div>
 </header>
@@ -44,7 +46,7 @@
   <section class="view" id="view-home" data-view="home" aria-labelledby="h-home">
     <div class="hero">
       <div class="hero-copy">
-        <p class="eyebrow">Laboratorio docente · Java · RFID · MQTT 5</p>
+        <p class="eyebrow">Laboratorio · Java · RFID · MQTT 5</p>
         <h1 id="h-home">De la etiqueta al broker,<br><span>con Java en el centro.</span></h1>
         <p class="lead">Un lector RFID emulado que habla LLRP de verdad, un puente que convierte
           lecturas en MQTT y un panel que es un cliente más. Aquí puedes tocar cada pieza:
@@ -672,11 +674,13 @@ public void onReads(List&lt;TagRead&gt; reads) {
 </main>
 
 <footer class="footer">
-  <p><strong>poncio-rfid-mqtt-lab</strong> · Laboratorio docente RFID ↔ MQTT · GPL-3.0-only</p>
+  <p><strong>poncio-rfid-mqtt-lab</strong> · Laboratorio RFID ↔ MQTT · GPL-3.0-only</p>
   <p>
-    <a href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab/blob/develop/docs/TEACHER_GUIDE.md" target="_blank" rel="noopener">Guía docente</a>
+    <a href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab/blob/develop/docs/GUIDE.md" target="_blank" rel="noopener">Guía</a>
     · <a href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab/blob/develop/README.md" target="_blank" rel="noopener">README</a>
     · <a href="https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab" data-repo-link target="_blank" rel="noopener">Código fuente</a>
+    · <a href="https://juanpablojimenezesclusa.github.io/poncio-rfid-mqtt-lab/site/index.html" target="_blank" rel="noopener">Informes</a>
+    · <a href="https://sonarcloud.io/project/overview?id=JuanPabloJimenezEsclusa_poncio-rfid-mqtt-lab" target="_blank" rel="noopener">SonarCloud</a>
   </p>
 </footer>
 

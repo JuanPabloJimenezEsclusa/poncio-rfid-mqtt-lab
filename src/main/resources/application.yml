@@ -9,7 +9,7 @@ lab:
     # username / password / ca-cert: solo con el perfil seguro (docker-compose.secure.yml)
 
   # El panel lee estos valores en /api/lab/config. En local los deriva de la URL actual;
-  # en una nube gratuita se apuntan al broker público por WebSocket.
+  # en una nube se apuntan al broker público por WebSocket.
   ui:
     ws-url: ${LAB_UI_WS_URL:}
     academy-url: ${LAB_UI_ACADEMY_URL:/academy/index.html}

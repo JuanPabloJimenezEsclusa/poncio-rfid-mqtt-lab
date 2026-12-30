@@ -5,28 +5,28 @@
 [![Pages](https://img.shields.io/badge/Docs-GitHub%20Pages-blue.svg)](https://juanpablojimenezesclusa.github.io/poncio-rfid-mqtt-lab/)
 [![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue)](LICENSE)
 
-Laboratorio docente de **RFID** y **MQTT** con **Java** como lenguaje vinculante. Incluye:
+Laboratorio de **RFID** y **MQTT** con **Java** como lenguaje vinculante. Incluye:
 
 - lectores RFID **emulados** que hablan LLRP 1.0.1 de verdad por TCP;
 - un **bridge Java/Spring Boot** que traduce lecturas LLRP a MQTT 5;
 - un **panel web** que es un cliente MQTT más por WebSocket;
 - una **academia interactiva** estática para entender EPC, LLRP y MQTT sin instalar nada;
+- un **panel de laboratorio** con ruta guiada reiniciable e inspector SGTIN-96;
 - un stack opcional de **observabilidad** (Telegraf → TimescaleDB → Grafana);
-- despliegue gratuito listo para **GitHub Pages** (academia) y **Render** (demo completa).
+- despliegue listo para **GitHub Pages** (academia) y **Render** (demo completa).
 
-No es un producto: es un banco de pruebas y una herramienta de aula. Todo lo que se ve se puede
-provocar desde fuera, sin hardware. Un lector físico se puede mezclar con los emulados cambiando
-configuración.
+No es un producto: es un banco de pruebas. Todo lo que se ve se puede provocar desde fuera, sin hardware. 
+Un lector físico se puede mezclar con los emulados cambiando configuración.
 
-## Empieza por aquí
+## ¿Por dónde comenzar?
 
-| Quiero… | Ve a… |
+| Si queremos… | Vamos a… |
 |---|---|
 | **Entender RFID y MQTT paso a paso** | [Academia interactiva](https://juanpablojimenezesclusa.github.io/poncio-rfid-mqtt-lab/) o `http://localhost:8080/academy/` en local |
 | **Ver el laboratorio funcionando en 2 minutos** | [Ejecutar en local](#11-ejecutar-en-local) |
-| **Publicar una demo gratis** | [Despliegue gratuito](#14-despliegue-gratuito-github-pages--render) |
+| **Publicar una demo** | [Despliegue](#14-despliegue-github-pages--render) |
 | **Leer el contrato técnico** | [Arquitectura](#3-arquitectura), [bus MQTT](#7-el-bus-mqtt-contrato) y [LLRP](#9-el-lado-rfid-llrp) |
-| **Usarlo en clase o taller** | [Ruta didáctica de 45 minutos](#15-ruta-didáctica-de-45-minutos) y [guía docente](docs/TEACHER_GUIDE.md) |
+| **Usarlo en clase o taller** | [Ruta didáctica](#10-ruta-didáctica) y [guía](docs/GUIDE.md) |
 
 ## Índice
 
@@ -39,15 +39,14 @@ configuración.
 7. [El bus MQTT (contrato)](#7-el-bus-mqtt-contrato)
 8. [Escenarios reproducibles](#8-escenarios-reproducibles)
 9. [El lado RFID: LLRP](#9-el-lado-rfid-llrp)
-10. [Aprender con Java: API educativa y panel](#10-aprender-con-java-api-educativa-y-panel)
+10. [Ruta didáctica](#10-ruta-didáctica)
 11. [Ejecutar en local](#11-ejecutar-en-local)
 12. [Configuración](#12-configuración)
 13. [Perfiles de Docker](#13-perfiles-de-docker)
-14. [Despliegue gratuito (GitHub Pages + Render)](#14-despliegue-gratuito-github-pages--render)
-15. [Ruta didáctica de 45 minutos](#15-ruta-didáctica-de-45-minutos)
-16. [Pruebas](#16-pruebas)
-17. [Límites conocidos](#17-límites-conocidos)
-18. [Glosario](#18-glosario)
+14. [Despliegue (GitHub Pages + Render)](#14-despliegue-github-pages--render)
+15. [Pruebas](#15-pruebas)
+16. [Límites conocidos](#16-límites-conocidos)
+17. [Glosario](#17-glosario)
 
 ## 1. Mapa de módulos
 
@@ -112,7 +111,7 @@ graph LR
   TSDB --> GRAFANA["Grafana :3000"]
 ```
 
-Cuatro cosas que el dibujo deja claras:
+Cuatro cosas que el diagrama aclara:
 
 1. **Dos protocolos.** LLRP es petición/respuesta sobre TCP con el lector; MQTT es
    publicación/suscripción sobre el broker. El bridge traduce.
@@ -319,7 +318,7 @@ lab:
 | n | cuerpo: parámetros TLV / TV |
 
 TLV = tipo (10 bits) + longitud (16 bits) + valor. TV = 1 byte de cabecera + valor fijo. La longitud
-se valida (10 B..1 MB) para que un socket que escupe basura no reserve memoria sin control.
+se valida (10 B...1 MB) para que un socket que escupe basura no reserve memoria sin control.
 
 ### 9.2 ROSpec, su esquema y su ciclo de vida
 
@@ -399,9 +398,11 @@ El *partition* reparte los 44 bits entre prefijo de empresa y referencia de art�
   `sim {"action":"filter","epcPrefix":"3036"}`.
 - **Crudo vs configurado:** en un lector real, potencia y filtro viajan en `SET_READER_CONFIG`
   (`AntennaConfiguration`) y en la ROSpec (`C1G2Filter`). Aquí se configuran por MQTT porque el
-  subconjunto LLRP del laboratorio no los codifica todavía; ver [límites](#17-límites-conocidos).
+  subconjunto LLRP del laboratorio no los codifica todavía; ver [límites](#16-límites-conocidos).
 
-## 10. Aprender con Java: API educativa y panel
+## 10. Ruta didáctica
+
+La [guía](docs/GUIDE.md) incluye objetivos, preguntas de discusión, ejercicios y rúbrica.
 
 ### 10.1 Academia interactiva (estática)
 
@@ -502,7 +503,7 @@ lab:
 - **Lector físico** junto a los emulados: una entrada con `virtual: false` y `host: <IP>`, `port: 5084`.
   El cliente hace `DELETE_ROSPEC(0)` al conectar, que borra **todas** las ROSpec del lector: nunca
   contra producción.
-- El puerto ocupado al arrancar un lector virtual produce un error explícito con el id y el puerto.
+- El puerto ocupado al arrancar un lector virtual produce un error explícito con él `id` y el puerto.
 
 ## 13. Perfiles de Docker
 
@@ -543,9 +544,9 @@ provisionado como código: lecturas/s por lector, tags únicos, RSSI medio por t
 Telegraf lee `rfid/+/reads` y `rfid/+/status` y escribe en TimescaleDB usando el **timestamp del
 payload**, no el de llegada.
 
-## 14. Despliegue gratuito (GitHub Pages + Render)
+## 14. Despliegue (GitHub Pages + Render)
 
-Hay dos demos complementarias, ambas con planes gratuitos:
+Hay dos demos complementarias:
 
 ### 14.1 Academia en GitHub Pages (sin servidor)
 
@@ -554,7 +555,7 @@ cuando se hace push a `develop`:
 
 1. En GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 2. Push a `develop` (o ejecuta el workflow **Pages** a mano).
-3. La academia queda en `https://juanpablojimenezesclusa.github.io/poncio-rfid-mqtt-lab/`.
+3. La academia queda en `https://<user>.github.io/poncio-rfid-mqtt-lab/`.
 
 Funciona sin backend: los simuladores de EPC, LLRP y MQTT son estáticos y se validan en CI con
 `node scripts/check-academy.mjs`. La academia muestra siempre las dos opciones del panel: **Local**
@@ -585,26 +586,12 @@ Pasos:
 
 Advertencias:
 
-- Un broker público es **solo para demostración**: cualquiera puede leer o publicar en sus topics.
-  Usa una raíz única (`LAB_MQTT_TOPIC_ROOT`) y no envíes datos reales.
+    - Un broker público es **solo para demostración**: cualquiera puede leer o publicar en sus topics.
+      Usa una raíz única (`LAB_MQTT_TOPIC_ROOT`) y no envíes datos reales.
 - El plan free de Render duerme el servicio tras inactividad; al despertar, el bridge se reconecta y
   republica `status`, `field` y `config` retenidos.
 
-## 15. Ruta didáctica de 45 minutos
-
-| Minutos | Actividad | Dónde |
-|---|---|---|
-| 0–5 | Idea general: EPC → lector → LLRP → broker → panel | Academia → Inicio |
-| 5–12 | Desglosar el EPC GS1 y construir uno con particiones | Academia → EPC |
-| 12–20 | Abrir `START_ROSPEC` y `RO_ACCESS_REPORT` byte a byte | Academia → LLRP |
-| 20–28 | Recorrer el ciclo de vida de la ROSpec, su esquema y construir `ADD_ROSPEC` | Academia → ROSpec |
-| 28–36 | Simular QoS, retained, LWT y wildcards | Academia → MQTT |
-| 36–42 | Recorrer el mapa Java y enlazar cada concepto con su clase | Academia → Java |
-| 42–45 | Resolver preguntas y retos de laboratorio | Academia → Retos |
-
-La [guía docente](docs/TEACHER_GUIDE.md) incluye objetivos, preguntas de discusión, ejercicios y rúbrica.
-
-## 16. Pruebas
+## 15. Pruebas
 
 ```bash
 mvn test                            # 51 tests; MqttContractTest se omite sin Docker
@@ -633,7 +620,7 @@ Cobertura local: **>90 %** (líneas + ramas), con umbral holgado sobre el 70 % d
 Checkstyle revisa fuentes y tests; sus avisos no rompen el build. El hook `.githooks/pre-commit`
 sincroniza las versiones del README con `pom.xml`; actívalo con `git config core.hooksPath .githooks`.
 
-## 17. Límites conocidos
+## 16. Límites conocidos
 
 - LLRP 1.0.1 **parcial**: no hay `SET_READER_CONFIG`/`GET_READER_CONFIG`/`GET_READER_CAPABILITIES`
   ni `AccessSpec` en el cable. Potencia y filtro se configuran por MQTT (`sim`) y la memoria de tag
@@ -642,9 +629,8 @@ sincroniza las versiones del README con `pom.xml`; actívalo con `git config cor
 - MQTT sin TLS ni auth en el perfil por defecto: `allow_anonymous true`, para `localhost`.
 - El panel no valida el JSON antes de publicarlo: es un laboratorio.
 - Escribir en un topic del bus desde el panel es libre: no hay ACL salvo en el perfil `secure`.
-- La demo gratuita de Render usa un broker público compartido; no es un entorno de producción.
 
-## 18. Glosario
+## 17. Glosario
 
 | Término | Qué es |
 |---|---|
