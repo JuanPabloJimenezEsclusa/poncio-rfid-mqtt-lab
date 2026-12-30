@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Publishes the few UI defaults that depend on the deployment (local vs free cloud). */
+/** Publishes the few UI defaults that depend on the deployment (local vs cloud). */
 @RestController
 @RequestMapping("/api/lab")
 public class LabInfoController {

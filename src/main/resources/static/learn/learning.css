@@ -257,6 +257,26 @@ table.data code{font-size:11px}
 .fact-list b{color:var(--ink)}
 .fact-list span{color:var(--muted)}
 .source-link{margin:0;font-size:11.5px;color:var(--muted)}
+
+/* ---- fuentes oficiales por lección ---- */
+.official-sources{margin-top:2px;overflow:hidden;border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:0 1px 0 var(--card-shadow)}
+.official-sources>summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:12px 15px;list-style:none;cursor:pointer;font-size:12.5px;font-weight:700;color:var(--ink);transition:background-color .14s}
+.official-sources>summary::-webkit-details-marker{display:none}
+.official-sources>summary::before{content:"+";display:inline-flex;align-items:center;justify-content:center;flex:none;width:18px;height:18px;border:1px solid var(--line-strong);border-radius:5px;background:var(--surface-2);color:var(--muted);font:700 13px/1 var(--mono)}
+.official-sources[open]>summary::before{content:"−"}
+.official-sources>summary:hover{background:var(--surface-hover)}
+.sources-kicker{font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent-dark);font-weight:800}
+.sources-hint{margin-left:auto;font-size:10.5px;font-weight:500;color:var(--muted)}
+.sources-body{display:grid;gap:10px;padding:12px 15px 15px;border-top:1px solid var(--line-soft)}
+.sources-lead{margin:0;color:var(--muted);font-size:12px;line-height:1.5}
+.sources-list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.sources-list li{display:flex}
+.source-card{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface-3);text-decoration:none;transition:border-color .14s,background-color .14s}
+.source-card:hover{border-color:var(--line-hover-strong);background:var(--surface-hover-2)}
+.source-kind{grid-row:1/3;align-self:start;padding:2px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent-dark);font-size:9px;font-weight:750;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+.source-card b{color:var(--ink);font-size:12.5px;line-height:1.35}
+.source-card b::after{content:" ↗";color:var(--muted);font-weight:500}
+.source-note{grid-column:2;color:var(--muted);font-size:11.5px;line-height:1.45}
 .result-box{display:grid;gap:12px}
 .result-box:empty{display:none}
 .result-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
@@ -379,6 +399,10 @@ table.data code{font-size:11px}
   .hero{padding-top:6px}
   .flow-arrow{transform:none}
   .footer{padding:0 14px 28px}
+  .sources-hint{display:none}
+  .source-card{grid-template-columns:1fr}
+  .source-kind{grid-row:auto;width:fit-content}
+  .source-note{grid-column:1}
   .field-grid,.fact-list>div{grid-template-columns:1fr}
   .log-line{grid-template-columns:60px minmax(0,1fr);}
   .log-line .kind{grid-column:2}

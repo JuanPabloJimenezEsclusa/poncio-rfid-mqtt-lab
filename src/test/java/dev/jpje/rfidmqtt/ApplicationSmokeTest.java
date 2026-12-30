@@ -39,7 +39,8 @@ class ApplicationSmokeTest {
     mvc.perform(get("/index.html"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("Ruta guiada")))
-        .andExpect(content().string(containsString("Ruta interactiva")));
+        .andExpect(content().string(containsString("Ruta interactiva")))
+        .andExpect(content().string(containsString("Lecturas por EPC")));
 
     mvc.perform(get("/learn/index.html"))
         .andExpect(status().isOk())

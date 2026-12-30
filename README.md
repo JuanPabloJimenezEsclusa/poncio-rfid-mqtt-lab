@@ -11,7 +11,7 @@ Laboratorio de **RFID** y **MQTT** con **Java** como lenguaje vinculante. Incluy
 - un **bridge Java/Spring Boot** que traduce lecturas LLRP a MQTT 5;
 - un **panel web** que es un cliente MQTT más por WebSocket;
 - una **ruta interactiva** estática para entender EPC, LLRP y MQTT sin instalar nada;
-- un **panel de laboratorio** con ruta guiada reiniciable e inspector SGTIN-96;
+- un **panel de laboratorio** con ruta guiada reiniciable, inspector SGTIN-96 y mapa temporal de lecturas por EPC;
 - un stack opcional de **observabilidad** (Telegraf → TimescaleDB → Grafana);
 - despliegue listo para **GitHub Pages** (ruta interactiva) y **Render** (demo completa).
 
@@ -434,8 +434,12 @@ inventario, lecturas, EPC, potencia/filtro, inspeccionar bus). Al pulsar una fil
 - valores en decimal, binario y URI GS1;
 - explicación de cada segmento y mensaje claro si el EPC no es SGTIN-96.
 
+Encima de la tabla de lecturas hay un **mapa temporal por EPC**: una fila por etiqueta (hasta las 8 con
+más lecturas), 30 columnas de 1 segundo y una celda por segundo cuya intensidad indica lecturas y cuyo
+tono refleja el RSSI. Pulsar una fila abre el mismo inspector SGTIN-96.
+
 Al pulsar un mensaje del bus se muestran sus propiedades MQTT 5 (`responseTopic`, `correlationData`,
-`userProperties`, `messageExpiryInterval`…) con una explicación pedagógica en castellano y botón para copiar.
+`userProperties`, `messageExpiryInterval`…) con una explicación y botón para copiar.
 
 ### 10.3 Endpoints Java de aprendizaje
 
@@ -564,8 +568,7 @@ disponible como alternativa.
 
 ### 14.2 Demo completa en Render (Docker + broker público)
 
-El repositorio incluye `render.yaml` (plan free, runtime Docker, health check en `/`). El contenedor
-sirve el panel y la ruta interactiva y se conecta a un broker **público de EMQX**:
+El repositorio incluye `render.yaml. El contenedor sirve el panel y la ruta interactiva y se conecta a un broker **público de EMQX**:
 
 - app → broker: `LAB_MQTT_URL=tcp://broker.emqx.io:1883`
 - navegador → broker: `LAB_UI_WS_URL=wss://broker.emqx.io:8084/mqtt`
@@ -580,9 +583,6 @@ Pasos:
    `.github/workflows/deploy.yml` la usa tras un CI correcto en `develop`; `render.yaml` tiene
    `autoDeployTrigger: "off"` para no desplegar dos veces. La URL del hook es un secreto: si se
    filtra, regenérala en Render.
-4. Cuando termine el deploy, abre la URL `https://<servicio>.onrender.com/`; el panel ya apunta al
-   broker WSS público y la ruta interactiva está en `/learn/index.html`.
-5. Si Render te pide puerto, no configures nada: la app usa `${PORT:8080}` automáticamente.
 
 Advertencias:
 
