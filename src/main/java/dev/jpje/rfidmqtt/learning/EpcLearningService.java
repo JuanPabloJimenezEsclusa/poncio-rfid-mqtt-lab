@@ -56,20 +56,7 @@ public class EpcLearningService {
       final Sgtin96 sgtin = Sgtin96.fromHex(hex);
       final int companyBits = Sgtin96.companyPrefixBits(sgtin.partition());
       final int companyDigits = Sgtin96.companyPrefixDigits(sgtin.partition());
-      final int itemStart = 14 + companyBits;
-      final List<BitSegment> segments = List.of(
-          new BitSegment("Header", 0, 8, binary.substring(0, 8), "0x30",
-              "Cabecera GS1 que identifica un SGTIN-96"),
-          new BitSegment("Filter", 8, 11, binary.substring(8, 11), String.valueOf(sgtin.filter()),
-              "Filtro logístico: 0..7 según el tipo de unidad"),
-          new BitSegment("Partition", 11, 14, binary.substring(11, 14), String.valueOf(sgtin.partition()),
-              "Reparte los 44 bits entre prefijo de empresa y referencia de artículo"),
-          new BitSegment("Company prefix", 14, itemStart, binary.substring(14, itemStart),
-              String.valueOf(sgtin.companyPrefix()), companyBits + " bits · " + companyDigits + " dígitos"),
-          new BitSegment("Item reference", itemStart, 58, binary.substring(itemStart, 58),
-              String.valueOf(sgtin.itemReference()), (44 - companyBits) + " bits"),
-          new BitSegment("Serial", 58, 96, binary.substring(58, 96), String.valueOf(sgtin.serial()),
-              "38 bits: identifica una unidad concreta"));
+      final List<BitSegment> segments = segments(sgtin, binary, companyBits, companyDigits);
       return new EpcExplanation(rawHex, hex, true, null, Sgtin96.HEADER, sgtin.filter(),
           sgtin.partition(), companyBits, companyDigits, sgtin.companyPrefix(), sgtin.itemReference(),
           sgtin.serial(), sgtin.tagUri(), binary, segments);
@@ -77,5 +64,23 @@ public class EpcLearningService {
       return new EpcExplanation(rawHex, hex, false, exception.getMessage(), null, null, null, null, null,
           null, null, null, null, binary, List.of());
     }
+  }
+
+  private static List<BitSegment> segments(final Sgtin96 sgtin, final String binary,
+                                           final int companyBits, final int companyDigits) {
+    final int itemStart = 14 + companyBits;
+    return List.of(
+        new BitSegment("Header", 0, 8, binary.substring(0, 8), "0x30",
+            "Cabecera GS1 que identifica un SGTIN-96"),
+        new BitSegment("Filter", 8, 11, binary.substring(8, 11), String.valueOf(sgtin.filter()),
+            "Filtro logístico: 0..7 según el tipo de unidad"),
+        new BitSegment("Partition", 11, 14, binary.substring(11, 14), String.valueOf(sgtin.partition()),
+            "Reparte los 44 bits entre prefijo de empresa y referencia de artículo"),
+        new BitSegment("Company prefix", 14, itemStart, binary.substring(14, itemStart),
+            String.valueOf(sgtin.companyPrefix()), companyBits + " bits · " + companyDigits + " dígitos"),
+        new BitSegment("Item reference", itemStart, 58, binary.substring(itemStart, 58),
+            String.valueOf(sgtin.itemReference()), (44 - companyBits) + " bits"),
+        new BitSegment("Serial", 58, 96, binary.substring(58, 96), String.valueOf(sgtin.serial()),
+            "38 bits: identifica una unidad concreta"));
   }
 }

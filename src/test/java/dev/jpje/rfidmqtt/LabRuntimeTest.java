@@ -14,29 +14,48 @@ import org.junit.jupiter.api.Test;
 
 class LabRuntimeTest {
 
+  private static final int DEFAULT_ANTENNAS = 4;
+  private static final long DEFAULT_REPORT_PERIOD_MS = 500;
+  private static final int READER_PORT = 5084;
+  private static final int EXPLICIT_ANTENNAS = 2;
+  private static final long EXPLICIT_REPORT_PERIOD_MS = 100;
+  private static final int EXPLICIT_INITIAL_TAGS = 5;
   private static final LabProperties.Mqtt MQTT =
       new LabProperties.Mqtt("tcp://127.0.0.1:1", "rfid", null, null, null);
 
   @Test
-  void readerPropertiesApplyDefaultsAndKeepExplicitValues() {
+  void readerDefaultsAreApplied() {
     final var defaults = new LabProperties.Reader("r1", null, 0, null, 0, 0, -3, null, null);
-    assertThat(defaults.host()).isEqualTo("localhost");
-    assertThat(defaults.antennas()).isEqualTo(4);
-    assertThat(defaults.reportPeriodMs()).isEqualTo(500);
-    assertThat(defaults.initialTags()).isZero();
-    assertThat(defaults.isVirtual()).isTrue();
-    assertThat(defaults.isEnabled()).isTrue();
 
-    final var blankHost = new LabProperties.Reader("r2", "  ", 5084, false, 2, 100, 5, "s", false);
-    assertThat(blankHost.host()).isEqualTo("localhost");
-    assertThat(blankHost.isVirtual()).isFalse();
-    assertThat(blankHost.isEnabled()).isFalse();
+    assertThat(defaults.host()).as("default host").isEqualTo("localhost");
+    assertThat(defaults.antennas()).as("default antennas").isEqualTo(DEFAULT_ANTENNAS);
+    assertThat(defaults.reportPeriodMs()).as("default report period").isEqualTo(DEFAULT_REPORT_PERIOD_MS);
+    assertThat(defaults.initialTags()).as("clamped initial tags").isZero();
+    assertThat(defaults.isVirtual()).as("default virtual flag").isTrue();
+    assertThat(defaults.isEnabled()).as("default enabled flag").isTrue();
+  }
 
-    final var explicit = new LabProperties.Reader("r3", "reader.local", 5084, true, 2, 100, 5, null, true);
-    assertThat(explicit.host()).isEqualTo("reader.local");
-    assertThat(explicit.antennas()).isEqualTo(2);
-    assertThat(explicit.reportPeriodMs()).isEqualTo(100);
-    assertThat(explicit.initialTags()).isEqualTo(5);
+  @Test
+  void blankHostFallsBackToLocalhostAndKeepsFlags() {
+    final var blankHost = new LabProperties.Reader(
+        "r2", "  ", READER_PORT, false, EXPLICIT_ANTENNAS, EXPLICIT_REPORT_PERIOD_MS,
+        EXPLICIT_INITIAL_TAGS, "s", false);
+
+    assertThat(blankHost.host()).as("blank host fallback").isEqualTo("localhost");
+    assertThat(blankHost.isVirtual()).as("explicit virtual flag").isFalse();
+    assertThat(blankHost.isEnabled()).as("explicit enabled flag").isFalse();
+  }
+
+  @Test
+  void explicitReaderValuesAreKept() {
+    final var explicit = new LabProperties.Reader(
+        "r3", "reader.local", READER_PORT, true, EXPLICIT_ANTENNAS, EXPLICIT_REPORT_PERIOD_MS,
+        EXPLICIT_INITIAL_TAGS, null, true);
+
+    assertThat(explicit.host()).as("explicit host").isEqualTo("reader.local");
+    assertThat(explicit.antennas()).as("explicit antennas").isEqualTo(EXPLICIT_ANTENNAS);
+    assertThat(explicit.reportPeriodMs()).as("explicit report period").isEqualTo(EXPLICIT_REPORT_PERIOD_MS);
+    assertThat(explicit.initialTags()).as("explicit initial tags").isEqualTo(EXPLICIT_INITIAL_TAGS);
   }
 
   @Test
@@ -55,11 +74,11 @@ class LabRuntimeTest {
       final var props = new LabProperties(MQTT, List.of(new LabProperties.Reader(
           "r1", "localhost", occupied.getLocalPort(), true, 1, 100, 0, null, true)), Map.of());
       try (var runtime = new LabRuntime(props)) {
-
         assertThatThrownBy(runtime::start)
-          .isInstanceOf(IllegalStateException.class)
-          .hasMessageContaining("port already in use")
-          .hasCauseInstanceOf(BindException.class);
+            .as("runtime start on occupied port")
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("port already in use")
+            .hasCauseInstanceOf(BindException.class);
       }
     }
   }
@@ -76,7 +95,7 @@ class LabRuntimeTest {
   @Test
   void configurationCreatesTheRuntimeBean() {
     final var props = new LabProperties(MQTT, List.of(), Map.of());
-    assertThat(new LabConfiguration().labRuntime(props)).isNotNull();
+    assertThat(new LabConfiguration().labRuntime(props)).as("runtime bean").isNotNull();
   }
 
   private static int freePort() throws IOException {

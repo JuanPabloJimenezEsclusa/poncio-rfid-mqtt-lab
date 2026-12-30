@@ -1,6 +1,7 @@
 package dev.jpje.rfidmqtt;
 
 import java.io.IOException;
+import java.net.BindException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -33,30 +34,7 @@ public class LabRuntime implements AutoCloseable {
         LOG.info("Reader {} disabled", readerConfig.id());
         continue;
       }
-      final var gateway = new MqttGateway(props.mqtt(), readerConfig.id());
-      VirtualLlrpReader virtual = null;
-      if (readerConfig.isVirtual()) {
-        virtual = new VirtualLlrpReader(readerConfig.port(), readerConfig.antennas(), readerConfig.reportPeriodMs(), readerConfig.initialTags(),
-            props.scenarios(), readerConfig.scenario());
-        try {
-          virtual.start();
-        } catch (final java.net.BindException exception) {
-          throw new IllegalStateException("Reader " + readerConfig.id() + " cannot listen on port " + readerConfig.port()
-              + ": port already in use. Another instance of the lab is probably running; stop it or"
-              + " change lab.readers[" + readerConfig.id() + "].port.", exception);
-        } catch (final IOException exception) {
-          throw new IllegalStateException("Reader " + readerConfig.id() + " cannot listen on port " + readerConfig.port(), exception);
-        }
-        readers.add(virtual);
-      }
-      final var client = new LlrpClient(readerConfig.host(), readerConfig.port(), gateway);
-      gateway.attach(client, virtual);
-      gateway.connect();
-      client.start();
-      gateways.add(gateway);
-      clients.add(client);
-      LOG.info("Reader {} started: {}:{}, topics {}/{}", readerConfig.id(), readerConfig.host(), readerConfig.port(),
-          props.mqtt().topicRoot(), readerConfig.id());
+      startReader(readerConfig);
     }
   }
 
@@ -71,5 +49,35 @@ public class LabRuntime implements AutoCloseable {
         LOG.debug("Closing reader: {}", exception.getMessage());
       }
     }
+  }
+
+  private void startReader(final LabProperties.Reader readerConfig) {
+    final var gateway = new MqttGateway(props.mqtt(), readerConfig.id());
+    final VirtualLlrpReader virtual = readerConfig.isVirtual() ? startVirtualReader(readerConfig) : null;
+    final var client = new LlrpClient(readerConfig.host(), readerConfig.port(), gateway);
+    gateway.attach(client, virtual);
+    gateway.connect();
+    client.start();
+    gateways.add(gateway);
+    clients.add(client);
+    LOG.info("Reader {} started: {}:{}, topics {}/{}", readerConfig.id(), readerConfig.host(), readerConfig.port(),
+        props.mqtt().topicRoot(), readerConfig.id());
+  }
+
+  private VirtualLlrpReader startVirtualReader(final LabProperties.Reader readerConfig) {
+    final var virtual = new VirtualLlrpReader(readerConfig.port(), readerConfig.antennas(),
+        readerConfig.reportPeriodMs(), readerConfig.initialTags(), props.scenarios(), readerConfig.scenario());
+    try {
+      virtual.start();
+    } catch (final BindException exception) {
+      throw new IllegalStateException("Reader " + readerConfig.id() + " cannot listen on port " + readerConfig.port()
+          + ": port already in use. Another instance of the lab is probably running; stop it or"
+          + " change lab.readers[" + readerConfig.id() + "].port.", exception);
+    } catch (final IOException exception) {
+      throw new IllegalStateException("Reader " + readerConfig.id() + " cannot listen on port " + readerConfig.port(),
+          exception);
+    }
+    readers.add(virtual);
+    return virtual;
   }
 }

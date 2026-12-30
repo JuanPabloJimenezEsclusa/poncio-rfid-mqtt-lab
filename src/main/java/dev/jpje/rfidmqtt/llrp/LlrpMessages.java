@@ -7,33 +7,140 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Locale;
 
 import org.jspecify.annotations.NonNull;
 
 /** Builders and parsers for the LLRP messages used by the lab. */
 public final class LlrpMessages {
 
+  private static final HexFormat HEX = HexFormat.of().withUpperCase();
+
   private LlrpMessages() {
   }
 
-  private static final HexFormat HEX = HexFormat.of().withUpperCase();
+  public record AntennaConfig(int antennaId, Integer powerDbm) {
+  }
+
+  public record ReaderConfig(boolean resetToFactoryDefaults, List<AntennaConfig> antennas) {
+    public ReaderConfig {
+      antennas = antennas == null ? List.of() : List.copyOf(antennas);
+    }
+  }
+
+  /** Validated summary of the ROSpec carried by an ADD_ROSPEC body. */
+  public record RoSpecInfo(long roSpecId, int priority, int currentState,
+                           int startTriggerType, int stopTriggerType,
+                           List<Integer> antennaIds, int inventoryParameterSpecId, int protocolId,
+                           int reportTrigger, int reportN, int selector, String epcPrefix) {
+
+    public RoSpecInfo {
+      antennaIds = antennaIds == null ? List.of() : List.copyOf(antennaIds);
+    }
+  }
+
+  /** Version fields carried by GET_SUPPORTED_VERSION_RESPONSE. */
+  public record VersionInfo(int currentVersion, int supportedVersion) {
+  }
+
+  private record BoundaryInfo(int startTriggerType, int stopTriggerType) {
+  }
+
+  private record AiSpecInfo(List<Integer> antennaIds, int inventoryParameterSpecId, int protocolId,
+                           String epcPrefix) {
+  }
+
+  private record ReportInfo(int reportTrigger, int reportN, int selector) {
+  }
+
+  private record Tlv(int type, byte[] value) {
+    @Override
+    public boolean equals(final Object other) {
+      return other instanceof Tlv(final int otherType, final byte[] otherValue)
+          && type == otherType && Arrays.equals(value, otherValue);
+    }
+
+    @Override
+    public int hashCode() {
+      return 31 * Integer.hashCode(type) + Arrays.hashCode(value);
+    }
+
+    @Override
+    public @NonNull String toString() {
+      return "Tlv[type=" + type + ", value=" + Arrays.toString(value) + "]";
+    }
+  }
 
   /**
    * ADD_ROSPEC with one ROSpec: start on START_ROSPEC (Null trigger), run until STOP_ROSPEC,
    * all antennas (id 0), EPC Gen2 inventory, report EPC + ROSpecID + antenna + RSSI + first seen + count.
    */
   public static byte[] addRoSpecBody(final long roSpecId) {
+    return addRoSpecBody(roSpecId, "");
+  }
+
+  /**
+   * Same ROSpec, optionally with a C1G2Filter that keeps only EPCs starting with {@code epcPrefix}.
+   * The filter travels inside AISpec -> InventoryParameterSpec -> AntennaConfiguration ->
+   * C1G2InventoryCommand -> C1G2Filter -> C1G2TagInventoryMask (EPC memory, pointer 0).
+   */
+  public static byte[] addRoSpecBody(final long roSpecId, final String epcPrefix) {
+    final String prefix = normalizeEpcPrefix(epcPrefix);
     final byte[] startTrigger = tlv(P_ROSPEC_START_TRIGGER, new Bytes().u8(0).toBytes());          // 0 = Null
     final byte[] stopTrigger = tlv(P_ROSPEC_STOP_TRIGGER, new Bytes().u8(0).u32(0).toBytes());      // 0 = Null
     final byte[] boundary = tlv(P_RO_BOUNDARY_SPEC, startTrigger, stopTrigger);
     final byte[] aiStop = tlv(P_AISPEC_STOP_TRIGGER, new Bytes().u8(0).u32(0).toBytes());
-    final byte[] inventory = tlv(P_INVENTORY_PARAMETER_SPEC, new Bytes().u16(1).u8(1).toBytes());   // 1 = EPC C1G2
+    final byte[] inventory = inventoryParameterSpec(prefix);
     final byte[] aiSpec = tlv(P_AISPEC, new Bytes().u16(1).u16(0).toBytes(), aiStop, inventory);   // 1 antenna id: 0 = all
     // bits: ROSpecID(15) AntennaID(12) PeakRSSI(10) FirstSeenTimestamp(9) TagSeenCount(7)
     final int selector = 0x8000 | 0x1000 | 0x0400 | 0x0200 | 0x0080;
     final byte[] content = tlv(P_TAG_REPORT_CONTENT_SELECTOR, new Bytes().u16(selector).toBytes());
     final byte[] report = tlv(P_RO_REPORT_SPEC, new Bytes().u8(1).u16(0).toBytes(), content);       // 1 = upon N tags or end of AISpec
     return tlv(P_ROSPEC, new Bytes().u32(roSpecId).u8(0).u8(0).toBytes(), boundary, aiSpec, report);
+  }
+
+  /** Normalizes an EPC filter prefix; empty means no filter. */
+  public static String normalizeEpcPrefix(final String prefix) {
+    if (prefix == null || prefix.isBlank()) {
+      return "";
+    }
+    final String normalized = prefix.trim().toUpperCase(Locale.ROOT);
+    if (!normalized.matches("[0-9A-F]+")) {
+      throw new IllegalArgumentException("epcPrefix debe ser hexadecimal");
+    }
+    if (normalized.length() > 16_380) {
+      throw new IllegalArgumentException("epcPrefix demasiado largo");
+    }
+    return normalized;
+  }
+
+  /** SET_READER_CONFIG body: ResetToFactoryDefault=false + AntennaConfiguration with RFTransmitter power. */
+  public static byte[] setReaderConfigBody(final int antennaId, final int powerDbm) {
+    if (antennaId < 0 || antennaId > 0xFFFF) {
+      throw new IllegalArgumentException("AntennaID debe estar entre 0 y 65535");
+    }
+    final int powerIndex = Math.clamp(powerDbm, 0, 33); // lab simplified TransmitPowerTable: index = dBm
+    final byte[] transmitter = tlv(P_RF_TRANSMITTER,
+        new Bytes().u16(0).u16(0).u16(powerIndex).toBytes());
+    final byte[] antenna = tlv(P_ANTENNA_CONFIGURATION, new Bytes().u16(antennaId).raw(transmitter).toBytes());
+    return new Bytes().u8(0).raw(antenna).toBytes(); // ResetToFactoryDefault bit = 0
+  }
+
+  /** Parses SET_READER_CONFIG and extracts every AntennaConfiguration power. */
+  public static ReaderConfig parseSetReaderConfig(final byte[] body) {
+    if (body.length < 1) {
+      throw new IllegalArgumentException("SET_READER_CONFIG sin ResetToFactoryDefault");
+    }
+    final boolean reset = (body[0] & 0x80) != 0;
+    final List<AntennaConfig> antennas = new ArrayList<>();
+    final ByteBuffer buffer = ByteBuffer.wrap(body, 1, body.length - 1);
+    while (buffer.hasRemaining()) {
+      final Tlv parameter = nextTlv(buffer, "SET_READER_CONFIG");
+      if (parameter.type() == P_ANTENNA_CONFIGURATION) {
+        antennas.add(parseAntennaConfig(parameter));
+      }
+    }
+    return new ReaderConfig(reset, antennas);
   }
 
   /** Extracts the ROSpecID from an ADD_ROSPEC body (ROSpec TLV header = 4 bytes). */
@@ -49,17 +156,6 @@ public final class LlrpMessages {
       throw new IllegalArgumentException("ROSpec parameter too short");
     }
     return readU32(body, 4);
-  }
-
-  /** Validated summary of the ROSpec carried by an ADD_ROSPEC body. */
-  public record RoSpecInfo(long roSpecId, int priority, int currentState,
-                           int startTriggerType, int stopTriggerType,
-                           List<Integer> antennaIds, int inventoryParameterSpecId, int protocolId,
-                           int reportTrigger, int reportN, int selector) {
-
-    public RoSpecInfo {
-      antennaIds = antennaIds == null ? List.of() : List.copyOf(antennaIds);
-    }
   }
 
   /**
@@ -98,129 +194,38 @@ public final class LlrpMessages {
     }
     return new RoSpecInfo(id, priority, state, boundary.startTriggerType(), boundary.stopTriggerType(),
         aiSpec.antennaIds(), aiSpec.inventoryParameterSpecId(), aiSpec.protocolId(),
-        report.reportTrigger(), report.reportN(), report.selector());
+        report.reportTrigger(), report.reportN(), report.selector(), aiSpec.epcPrefix());
   }
 
-  private record BoundaryInfo(int startTriggerType, int stopTriggerType) {
+  /** GET_SUPPORTED_VERSION_RESPONSE: CurrentVersion u8 + SupportedVersion u8 + LLRPStatus TLV. */
+  public static byte[] getSupportedVersionResponse(final int currentVersion, final int supportedVersion) {
+    return new Bytes()
+        .u8(currentVersion)
+        .u8(supportedVersion)
+        .raw(llrpStatus(M_SUCCESS, ""))
+        .toBytes();
   }
 
-  private record AiSpecInfo(List<Integer> antennaIds, int inventoryParameterSpecId, int protocolId) {
+  public static VersionInfo parseGetSupportedVersionResponse(final byte[] body) {
+    if (body.length < 2) {
+      throw new IllegalArgumentException("GET_SUPPORTED_VERSION_RESPONSE needs CurrentVersion and SupportedVersion");
+    }
+    return new VersionInfo(body[0] & 0xFF, body[1] & 0xFF);
   }
 
-  private record ReportInfo(int reportTrigger, int reportN, int selector) {
+  /** SET_PROTOCOL_VERSION body: the desired protocol version as one byte. */
+  public static byte[] protocolVersionBody(final int version) {
+    if (version < 0 || version > 0xFF) {
+      throw new IllegalArgumentException("ProtocolVersion must fit in one byte");
+    }
+    return new Bytes().u8(version).toBytes();
   }
 
-  private static BoundaryInfo parseBoundary(final Tlv parameter) {
-    int startTrigger = -1;
-    int stopTrigger = -1;
-    final ByteBuffer inner = ByteBuffer.wrap(parameter.value());
-    while (inner.hasRemaining()) {
-      final Tlv child = nextTlv(inner, "ROBoundarySpec");
-      if (child.type() == P_ROSPEC_START_TRIGGER) {
-        startTrigger = requireLength(child, 1)[0] & 0xFF;
-      } else if (child.type() == P_ROSPEC_STOP_TRIGGER) {
-        stopTrigger = requireLength(child, 5)[0] & 0xFF;
-      }
+  public static int protocolVersion(final byte[] body) {
+    if (body.length < 1) {
+      throw new IllegalArgumentException("SET_PROTOCOL_VERSION without ProtocolVersion");
     }
-    if (startTrigger < 0 || stopTrigger < 0) {
-      throw new IllegalArgumentException("ROBoundarySpec needs ROSpecStartTrigger and ROSpecStopTrigger");
-    }
-    return new BoundaryInfo(startTrigger, stopTrigger);
-  }
-
-  private static AiSpecInfo parseAiSpec(final Tlv parameter) {
-    final ByteBuffer inner = ByteBuffer.wrap(parameter.value());
-    if (inner.remaining() < 2) {
-      throw new IllegalArgumentException("AISpec missing AntennaCount");
-    }
-    final int count = inner.getShort() & 0xFFFF;
-    if (count < 1 || inner.remaining() < 2 * count) {
-      throw new IllegalArgumentException("AISpec AntennaIDs count " + count + " does not fit");
-    }
-    final List<Integer> antennaIds = new ArrayList<>(count);
-    for (int index = 0; index < count; index++) {
-      antennaIds.add(inner.getShort() & 0xFFFF);
-    }
-    boolean sawStop = false;
-    int inventoryId = -1;
-    int protocol = -1;
-    while (inner.hasRemaining()) {
-      final Tlv child = nextTlv(inner, "AISpec");
-      if (child.type() == P_AISPEC_STOP_TRIGGER) {
-        requireLength(child, 5);
-        sawStop = true;
-      } else if (child.type() == P_INVENTORY_PARAMETER_SPEC) {
-        final byte[] value = requireLength(child, 3);
-        inventoryId = ((value[0] & 0xFF) << 8) | (value[1] & 0xFF);
-        protocol = value[2] & 0xFF;
-      }
-    }
-    if (!sawStop || inventoryId < 0) {
-      throw new IllegalArgumentException("AISpec needs AISpecStopTrigger and InventoryParameterSpec");
-    }
-    return new AiSpecInfo(List.copyOf(antennaIds), inventoryId, protocol);
-  }
-
-  private static ReportInfo parseReportSpec(final Tlv parameter) {
-    final byte[] value = requireLength(parameter, 3);
-    final int reportTrigger = value[0] & 0xFF;
-    final int reportN = ((value[1] & 0xFF) << 8) | (value[2] & 0xFF);
-    int selector = -1;
-    final ByteBuffer inner = ByteBuffer.wrap(parameter.value(), 3, parameter.value().length - 3);
-    while (inner.hasRemaining()) {
-      final Tlv child = nextTlv(inner, "ROReportSpec");
-      if (child.type() == P_TAG_REPORT_CONTENT_SELECTOR) {
-        final byte[] selectorBytes = requireLength(child, 2);
-        selector = ((selectorBytes[0] & 0xFF) << 8) | (selectorBytes[1] & 0xFF);
-      }
-    }
-    if (selector < 0) {
-      throw new IllegalArgumentException("ROReportSpec missing TagReportContentSelector");
-    }
-    return new ReportInfo(reportTrigger, reportN, selector);
-  }
-
-  private record Tlv(int type, byte[] value) {
-    @Override
-    public boolean equals(final Object other) {
-      return other instanceof Tlv(final int otherType, final byte[] otherValue)
-          && type == otherType && Arrays.equals(value, otherValue);
-    }
-
-    @Override
-    public int hashCode() {
-      return 31 * Integer.hashCode(type) + Arrays.hashCode(value);
-    }
-
-    @Override
-    public @NonNull String toString() {
-      return "Tlv[type=" + type + ", value=" + Arrays.toString(value) + "]";
-    }
-  }
-
-  private static Tlv nextTlv(final ByteBuffer buffer, final String owner) {
-    if (buffer.remaining() < 4) {
-      throw new IllegalArgumentException(owner + " has a truncated TLV header");
-    }
-    final int rawType = buffer.getShort() & 0x3FF;
-    final int len = buffer.getShort() & 0xFFFF;
-    if (len < 4 || len - 4 > buffer.remaining()) {
-      throw new IllegalArgumentException(owner + " TLV " + rawType + " has invalid length " + len);
-    }
-    final byte[] value = new byte[len - 4];
-    buffer.get(value);
-    return new Tlv(rawType, value);
-  }
-
-  private static byte[] requireLength(final Tlv tlv, final int min) {
-    if (tlv.value().length < min) {
-      throw new IllegalArgumentException("Parameter " + tlv.type() + " needs at least " + min + " value bytes");
-    }
-    return tlv.value();
-  }
-
-  private static int u16(final byte[] data) {
-    return ((data[2] & 0xFF) << 8) | (data[2 + 1] & 0xFF);
+    return body[0] & 0xFF;
   }
 
   public static byte[] readerEventConnectionSuccess() {
@@ -273,6 +278,211 @@ public final class LlrpMessages {
       buffer.position(end);
     }
     return out;
+  }
+
+  private static byte[] inventoryParameterSpec(final String prefix) {
+    if (prefix.isEmpty()) {
+      return tlv(P_INVENTORY_PARAMETER_SPEC, new Bytes().u16(1).u8(1).toBytes()); // 1 = EPC C1G2
+    }
+    final byte[] maskValue = new Bytes().u8(0x40).u16(0).u16(prefix.length() * 4)
+        .raw(HEX.parseHex(prefix.length() % 2 == 0 ? prefix : prefix + "0")).toBytes(); // MB=1 EPC, Pointer=0
+    final byte[] mask = tlv(P_C1G2_TAG_INVENTORY_MASK, maskValue);
+    final byte[] action = tlv(P_C1G2_TAG_INVENTORY_STATE_UNAWARE_FILTER_ACTION, new Bytes().u8(0).toBytes());
+    final byte[] filter = tlv(P_C1G2_FILTER, new Bytes().u8(0).toBytes(), mask, action); // T=0 unspecified
+    final byte[] command = tlv(P_C1G2_INVENTORY_COMMAND, new Bytes().u8(0).toBytes(), filter); // state unaware
+    final byte[] antenna = tlv(P_ANTENNA_CONFIGURATION, new Bytes().u16(0).raw(command).toBytes());
+    return tlv(P_INVENTORY_PARAMETER_SPEC, new Bytes().u16(1).u8(1).raw(antenna).toBytes());
+  }
+
+  private static AntennaConfig parseAntennaConfig(final Tlv parameter) {
+    final byte[] value = requireLength(parameter, 2);
+    final int antennaId = ((value[0] & 0xFF) << 8) | (value[1] & 0xFF);
+    Integer powerDbm = null;
+    final ByteBuffer inner = ByteBuffer.wrap(value, 2, value.length - 2);
+    while (inner.hasRemaining()) {
+      final Tlv child = nextTlv(inner, "AntennaConfiguration");
+      if (child.type() == P_RF_TRANSMITTER) {
+        final byte[] transmitter = requireLength(child, 6);
+        powerDbm = ((transmitter[4] & 0xFF) << 8) | (transmitter[5] & 0xFF);
+      }
+    }
+    return new AntennaConfig(antennaId, powerDbm);
+  }
+
+  private static BoundaryInfo parseBoundary(final Tlv parameter) {
+    int startTrigger = -1;
+    int stopTrigger = -1;
+    final ByteBuffer inner = ByteBuffer.wrap(parameter.value());
+    while (inner.hasRemaining()) {
+      final Tlv child = nextTlv(inner, "ROBoundarySpec");
+      if (child.type() == P_ROSPEC_START_TRIGGER) {
+        startTrigger = requireLength(child, 1)[0] & 0xFF;
+      } else if (child.type() == P_ROSPEC_STOP_TRIGGER) {
+        stopTrigger = requireLength(child, 5)[0] & 0xFF;
+      }
+    }
+    if (startTrigger < 0 || stopTrigger < 0) {
+      throw new IllegalArgumentException("ROBoundarySpec needs ROSpecStartTrigger and ROSpecStopTrigger");
+    }
+    return new BoundaryInfo(startTrigger, stopTrigger);
+  }
+
+  private static AiSpecInfo parseAiSpec(final Tlv parameter) {
+    final ByteBuffer inner = ByteBuffer.wrap(parameter.value());
+    if (inner.remaining() < 2) {
+      throw new IllegalArgumentException("AISpec missing AntennaCount");
+    }
+    final int count = inner.getShort() & 0xFFFF;
+    if (count < 1 || inner.remaining() < 2 * count) {
+      throw new IllegalArgumentException("AISpec AntennaIDs count " + count + " does not fit");
+    }
+    final List<Integer> antennaIds = new ArrayList<>(count);
+    for (int index = 0; index < count; index++) {
+      antennaIds.add(inner.getShort() & 0xFFFF);
+    }
+    boolean sawStop = false;
+    int inventoryId = -1;
+    int protocol = -1;
+    String epcPrefix = "";
+    while (inner.hasRemaining()) {
+      final Tlv child = nextTlv(inner, "AISpec");
+      if (child.type() == P_AISPEC_STOP_TRIGGER) {
+        requireLength(child, 5);
+        sawStop = true;
+      } else if (child.type() == P_INVENTORY_PARAMETER_SPEC) {
+        final byte[] value = requireLength(child, 3);
+        inventoryId = ((value[0] & 0xFF) << 8) | (value[1] & 0xFF);
+        protocol = value[2] & 0xFF;
+        epcPrefix = parseInventoryFilter(child);
+      }
+    }
+    if (!sawStop || inventoryId < 0) {
+      throw new IllegalArgumentException("AISpec needs AISpecStopTrigger and InventoryParameterSpec");
+    }
+    return new AiSpecInfo(List.copyOf(antennaIds), inventoryId, protocol, epcPrefix);
+  }
+
+  private static String parseInventoryFilter(final Tlv parameter) {
+    final byte[] value = parameter.value();
+    final ByteBuffer inner = ByteBuffer.wrap(value, 3, value.length - 3);
+    while (inner.hasRemaining()) {
+      final Tlv child = nextTlv(inner, "InventoryParameterSpec");
+      if (child.type() == P_ANTENNA_CONFIGURATION) {
+        final String prefix = parseAntennaFilter(child);
+        if (!prefix.isEmpty()) {
+          return prefix;
+        }
+      }
+    }
+    return "";
+  }
+
+  private static String parseAntennaFilter(final Tlv parameter) {
+    final byte[] value = requireLength(parameter, 2);
+    final ByteBuffer inner = ByteBuffer.wrap(value, 2, value.length - 2);
+    while (inner.hasRemaining()) {
+      final Tlv child = nextTlv(inner, "AntennaConfiguration");
+      if (child.type() == P_C1G2_INVENTORY_COMMAND) {
+        final String prefix = parseInventoryCommandFilter(child);
+        if (!prefix.isEmpty()) {
+          return prefix;
+        }
+      }
+    }
+    return "";
+  }
+
+  private static String parseInventoryCommandFilter(final Tlv parameter) {
+    final byte[] value = requireLength(parameter, 1);
+    final ByteBuffer inner = ByteBuffer.wrap(value, 1, value.length - 1);
+    while (inner.hasRemaining()) {
+      final Tlv child = nextTlv(inner, "C1G2InventoryCommand");
+      if (child.type() == P_C1G2_FILTER) {
+        final String prefix = parseC1G2Filter(child);
+        if (!prefix.isEmpty()) {
+          return prefix;
+        }
+      }
+    }
+    return "";
+  }
+
+  private static String parseC1G2Filter(final Tlv parameter) {
+    final byte[] value = requireLength(parameter, 1);
+    final ByteBuffer inner = ByteBuffer.wrap(value, 1, value.length - 1);
+    while (inner.hasRemaining()) {
+      final Tlv child = nextTlv(inner, "C1G2Filter");
+      if (child.type() == P_C1G2_TAG_INVENTORY_MASK) {
+        return parseTagInventoryMask(child);
+      }
+    }
+    return "";
+  }
+
+  private static String parseTagInventoryMask(final Tlv parameter) {
+    final byte[] value = requireLength(parameter, 5);
+    final int mb = (value[0] >> 6) & 0x3;
+    final int pointer = ((value[1] & 0xFF) << 8) | (value[2] & 0xFF);
+    final int bitCount = ((value[3] & 0xFF) << 8) | (value[4] & 0xFF);
+    if (mb != 1) {
+      throw new IllegalArgumentException("Solo se soporta filtro sobre memoria EPC (MB=1)");
+    }
+    if (pointer != 0) {
+      throw new IllegalArgumentException("Solo se soporta filtro desde el primer bit (Pointer=0)");
+    }
+    if (bitCount % 4 != 0) {
+      throw new IllegalArgumentException("El filtro EPC debe estar alineado a nibbles");
+    }
+    final int maskBytes = (bitCount + 7) / 8;
+    if (maskBytes > value.length - 5) {
+      throw new IllegalArgumentException("C1G2TagInventoryMask truncada");
+    }
+    final byte[] mask = Arrays.copyOfRange(value, 5, 5 + maskBytes);
+    return HEX.formatHex(mask).substring(0, bitCount / 4);
+  }
+
+  private static ReportInfo parseReportSpec(final Tlv parameter) {
+    final byte[] value = requireLength(parameter, 3);
+    final int reportTrigger = value[0] & 0xFF;
+    final int reportN = ((value[1] & 0xFF) << 8) | (value[2] & 0xFF);
+    int selector = -1;
+    final ByteBuffer inner = ByteBuffer.wrap(parameter.value(), 3, parameter.value().length - 3);
+    while (inner.hasRemaining()) {
+      final Tlv child = nextTlv(inner, "ROReportSpec");
+      if (child.type() == P_TAG_REPORT_CONTENT_SELECTOR) {
+        final byte[] selectorBytes = requireLength(child, 2);
+        selector = ((selectorBytes[0] & 0xFF) << 8) | (selectorBytes[1] & 0xFF);
+      }
+    }
+    if (selector < 0) {
+      throw new IllegalArgumentException("ROReportSpec missing TagReportContentSelector");
+    }
+    return new ReportInfo(reportTrigger, reportN, selector);
+  }
+
+  private static Tlv nextTlv(final ByteBuffer buffer, final String owner) {
+    if (buffer.remaining() < 4) {
+      throw new IllegalArgumentException(owner + " has a truncated TLV header");
+    }
+    final int rawType = buffer.getShort() & 0x3FF;
+    final int len = buffer.getShort() & 0xFFFF;
+    if (len < 4 || len - 4 > buffer.remaining()) {
+      throw new IllegalArgumentException(owner + " TLV " + rawType + " has invalid length " + len);
+    }
+    final byte[] value = new byte[len - 4];
+    buffer.get(value);
+    return new Tlv(rawType, value);
+  }
+
+  private static byte[] requireLength(final Tlv tlv, final int min) {
+    if (tlv.value().length < min) {
+      throw new IllegalArgumentException("Parameter " + tlv.type() + " needs at least " + min + " value bytes");
+    }
+    return tlv.value();
+  }
+
+  private static int u16(final byte[] data) {
+    return ((data[2] & 0xFF) << 8) | (data[2 + 1] & 0xFF);
   }
 
   private static TagRead parseTagReportData(final ByteBuffer buffer, final int end) {

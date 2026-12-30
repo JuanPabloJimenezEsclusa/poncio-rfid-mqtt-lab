@@ -19,7 +19,8 @@ Al terminar, el estudiante debería poder:
 
 1. **Explicar** qué es un EPC y descomponer un SGTIN-96 en cabecera, filtro, partición, prefijo de
    empresa, referencia de artículo y serial, convirtiéndolo a URI GS1.
-2. **Leer** una trama LLRP 1.0.1: cabecera de 10 bytes, parámetros TLV/TV y el intercambio
+2. **Leer** una trama LLRP 2.0: cabecera de 10 bytes, intercambio de versión (Ver = 2 y Ver = 3),
+   parámetros TLV/TV, `SET_READER_CONFIG`/`C1G2Filter` y el intercambio
    `ADD/DELETE/ENABLE/START/STOP_ROSPEC` ↔ `RO_ACCESS_REPORT`.
 3. **Describir** cómo un lector RFID se comporta como servidor TCP y cómo un bridge traduce sus
    objetos Java a mensajes MQTT.

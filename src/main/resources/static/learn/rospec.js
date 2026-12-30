@@ -47,16 +47,49 @@
 
   function message(type, messageId, body) {
     const total = 10 + body.length;
-    const first = (1 << 10) | type;
+    const first = (3 << 10) | type;
     return hexOf(concat(u16(first), u32(total), u32(messageId), body));
   }
 
-  function addRoSpecBody(roSpecId) {
+  function normalizePrefix(prefix) {
+    const value = String(prefix || '').trim().toUpperCase();
+    if (!value) {
+      return '';
+    }
+    return /^[0-9A-F]+$/.test(value) ? value : null;
+  }
+
+  function bytesFromHex(hex) {
+    const out = [];
+    for (let index = 0; index < hex.length; index += 2) {
+      out.push(parseInt(hex.slice(index, index + 2), 16));
+    }
+    return out;
+  }
+
+  function inventorySpec(prefix) {
+    if (!prefix) {
+      return tlv(186, u16(1), u8(1));
+    }
+    const maskHex = prefix.length % 2 === 0 ? prefix : `${prefix}0`;
+    const mask = tlv(332, u8(0x40), u16(0), u16(prefix.length * 4), bytesFromHex(maskHex));
+    const action = tlv(334, u8(0));
+    const filter = tlv(331, u8(0), mask, action);
+    const command = tlv(330, u8(0), filter);
+    const antenna = tlv(222, u16(0), command);
+    return tlv(186, u16(1), u8(1), antenna);
+  }
+
+  function addRoSpecBody(roSpecId, epcPrefix) {
+    const prefix = normalizePrefix(epcPrefix);
+    if (prefix === null) {
+      throw new Error('El prefijo EPC debe ser hexadecimal.');
+    }
     const startTrigger = tlv(179, u8(0));
     const stopTrigger = tlv(182, u8(0), u32(0));
     const boundary = tlv(178, startTrigger, stopTrigger);
     const aiStop = tlv(184, u8(0), u32(0));
-    const inventory = tlv(186, u16(1), u8(1));
+    const inventory = inventorySpec(prefix);
     const aiSpec = tlv(183, u16(1), u16(0), aiStop, inventory);
     const selector = 0x8000 | 0x1000 | 0x0400 | 0x0200 | 0x0080;
     const content = tlv(238, u16(selector));
@@ -64,8 +97,8 @@
     return tlv(177, u32(roSpecId), u8(0), u8(0), boundary, aiSpec, report);
   }
 
-  function buildAddRoSpec(roSpecId, messageId) {
-    return message(COMMANDS.ADD_ROSPEC, messageId || 1, addRoSpecBody(roSpecId));
+  function buildAddRoSpec(roSpecId, messageId, epcPrefix) {
+    return message(COMMANDS.ADD_ROSPEC, messageId || 1, addRoSpecBody(roSpecId, epcPrefix));
   }
 
   function commandFrame(command, roSpecId, messageId) {
@@ -117,7 +150,7 @@
   const SCHEMA = {
     header: [
       ['Reserved', '3 bits', 'Debe viajar a cero'],
-      ['Version', '3 bits', '1 = LLRP 1.0.1'],
+      ['Version', '3 bits', '3 = LLRP 2.0, 2 = negociación, 1 = sesión inicial'],
       ['MessageType', '10 bits', '20 ADD_ROSPEC, 22 START_ROSPEC, 61 RO_ACCESS_REPORT...'],
       ['Length', '32 bits', 'Bytes totales, cabecera incluida'],
       ['MessageId', '32 bits', 'Casa petición con respuesta'],
@@ -156,7 +189,34 @@
             {
               type: 186, name: 'InventoryParameterSpec', kind: 'TLV',
               fields: [['InventoryParameterSpecID', 'u16'], ['ProtocolID', 'u8: 1 = EPCglobal C1G2']],
-              summary: 'Parámetros de inventario para las antenas.', children: [],
+              summary: 'Parámetros de inventario para las antenas.',
+              children: [{
+                type: 222, name: 'AntennaConfiguration', kind: 'TLV',
+                fields: [['AntennaID', 'u16 (0 = todas)']],
+                summary: 'Configuración de antena; en la ROSpec puede llevar el filtro C1G2.',
+                children: [{
+                  type: 330, name: 'C1G2InventoryCommand', kind: 'TLV',
+                  fields: [['TagInventoryStateAware', 'u8: 0 = lo gestiona el lector']],
+                  summary: 'Comando de inventario Gen2.',
+                  children: [{
+                    type: 331, name: 'C1G2Filter', kind: 'TLV',
+                    fields: [['T', 'u2: 0 = sin truncar']],
+                    summary: 'Filtro Select opcional.',
+                    children: [
+                      {
+                        type: 332, name: 'C1G2TagInventoryMask', kind: 'TLV',
+                        fields: [['MB', 'u2: 1 = EPC'], ['Pointer', 'u16: 0'], ['MaskBitCount', 'u16: bits del prefijo * 4'], ['TagMask', 'bytes del prefijo']],
+                        summary: 'Máscara del filtro EPC.', children: [],
+                      },
+                      {
+                        type: 334, name: 'C1G2TagInventoryStateUnawareFilterAction', kind: 'TLV',
+                        fields: [['Action', 'u8: 0 = incluir coincidencias']],
+                        summary: 'Acción del filtro.', children: [],
+                      },
+                    ],
+                  }],
+                }],
+              }],
             },
           ],
         },
@@ -175,6 +235,12 @@
       ],
     },
     messages: [
+      [3, 'SET_READER_CONFIG', 'host → lector'],
+      [13, 'SET_READER_CONFIG_RESPONSE', 'lector → host'],
+      [46, 'GET_SUPPORTED_VERSION', 'host → lector (Ver=2)'],
+      [56, 'GET_SUPPORTED_VERSION_RESPONSE', 'lector → host (Ver=2)'],
+      [47, 'SET_PROTOCOL_VERSION', 'host → lector (Ver=2)'],
+      [57, 'SET_PROTOCOL_VERSION_RESPONSE', 'lector → host (Ver=2)'],
       [20, 'ADD_ROSPEC', 'host → lector'], [21, 'DELETE_ROSPEC', 'host → lector'],
       [22, 'START_ROSPEC', 'host → lector'], [23, 'STOP_ROSPEC', 'host → lector'],
       [24, 'ENABLE_ROSPEC', 'host → lector'], [25, 'DISABLE_ROSPEC', 'host → lector'],
@@ -265,25 +331,32 @@
     renderLog();
   }
 
-  function renderBuilt(hex, id) {
+  function renderBuilt(hex, id, prefix) {
     const box = document.getElementById('rospecBuilt');
     if (!box) {
       return;
     }
     box.replaceChildren();
+    if (!hex) {
+      box.append(window.Learning.mk('div', 'error-box', 'ROSpecID inválido o prefijo EPC no hexadecimal.'));
+      return;
+    }
     const head = window.Learning.mk('div', 'result-head');
     head.append(window.Learning.mk('span', 'badge ok', 'ADD_ROSPEC'),
       window.Learning.mk('code', null, hex));
+    const filterText = prefix ? ` · filtro EPC ${prefix}` : ' · sin filtro';
     const meta = window.Learning.mk('p', 'source-link',
-      `ROSpecID ${id} · ${hex.length / 2} bytes · cabecera 10 B + ROSpec TLV ${hex.length / 2 - 10} B`);
+      `ROSpecID ${id}${filterText} · ${hex.length / 2} bytes · cabecera 10 B + ROSpec TLV ${hex.length / 2 - 10} B`);
     box.append(head, meta);
   }
 
   function buildFromInput() {
     const id = Number(document.getElementById('rospecBuildId').value);
-    const valid = Number.isSafeInteger(id) && id >= 1 && id <= 0xFFFFFFFF;
-    const hex = valid ? buildAddRoSpec(id, 1) : '';
-    renderBuilt(hex, id);
+    const prefixInput = document.getElementById('rospecBuildFilter');
+    const prefix = normalizePrefix(prefixInput ? prefixInput.value : '');
+    const valid = Number.isSafeInteger(id) && id >= 1 && id <= 0xFFFFFFFF && prefix !== null;
+    const hex = valid ? buildAddRoSpec(id, 1, prefix) : '';
+    renderBuilt(hex, id, prefix);
     return hex;
   }
 

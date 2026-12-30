@@ -57,38 +57,65 @@ assert.equal(EpcLab.encodeEpc(1, 5, 1 << 24, 1, 1).ok, false);
 
 // LLRP: mismas tramas congeladas que LlrpWireFormatTest / LlrpMessages.
 const { LlrpLab } = sandbox.window;
-const start = LlrpLab.parseLlrp('04160000000E0000002A00000001');
+const start = LlrpLab.parseLlrp('0C160000000E0000002A00000001');
 assert.equal(start.ok, true);
 assert.equal(start.messageName, 'START_ROSPEC');
 assert.equal(start.messageType, 22);
 assert.equal(start.messageId, 42);
 assert.equal(start.lengthValid, true);
 assert.equal(start.parameters[0].summary, '1');
-assert.equal(LlrpLab.buildStartRoSpec(42, 1), '04160000000E0000002A00000001');
+assert.equal(LlrpLab.buildStartRoSpec(42, 1), '0C160000000E0000002A00000001');
 
-const report = LlrpLab.parseLlrp('043D000000310000000500F000278D3074257BF7194E4000001A85890000000181000386CC8200060A24181E4000880004');
+const report = LlrpLab.parseLlrp('0C3D000000310000000500F000278D3074257BF7194E4000001A85890000000181000386CC8200060A24181E4000880004');
 assert.equal(report.messageName, 'RO_ACCESS_REPORT');
 const tvNames = report.parameters[0].children.map((p) => p.name);
 for (const name of ['EPC-96', 'ROSpecID', 'AntennaID', 'PeakRSSI', 'FirstSeenTimestampUTC', 'TagSeenCount']) {
   assert.ok(tvNames.includes(name), `TV ${name}`);
 }
-const add = LlrpLab.parseLlrp('04140000004B0000000100B1004100000007000000B2001200B300050000B60009000000000000B700180001000000B80009000000000000BA000700010100ED000D01000000EE00069680');
+const add = LlrpLab.parseLlrp('0C140000004B0000000100B1004100000007000000B2001200B300050000B60009000000000000B700180001000000B80009000000000000BA000700010100ED000D01000000EE00069680');
 assert.match(add.parameters[0].summary, /ROSpecID = 7/);
 assert.deepEqual(Array.from(add.parameters[0].children, (p) => p.name), ['ROBoundarySpec', 'AISpec', 'ROReportSpec']);
 assert.equal(LlrpLab.parseLlrp('1234').ok, false);
-assert.equal(LlrpLab.parseLlrp('04160001000E0000002A00000001').lengthValid, false);
+assert.equal(LlrpLab.parseLlrp('0C160001000E0000002A00000001').lengthValid, false);
+assert.equal(LlrpLab.parseLlrp('08160000000E0000002A00000001').versionValid, false);
+
+const supported = LlrpLab.parseLlrp('082E0000000A00000001');
+assert.equal(supported.messageName, 'GET_SUPPORTED_VERSION');
+assert.equal(supported.versionValid, true);
+
+const config = LlrpLab.parseLlrp('0C030000001B000000010000DE0010000100E0000A00000000000C');
+assert.equal(config.messageName, 'SET_READER_CONFIG');
+assert.equal(config.parameters[0].name, 'ResetToFactoryDefault');
+assert.equal(config.parameters[1].name, 'AntennaConfiguration');
+assert.equal(config.parameters[1].children[0].name, 'RFTransmitter');
+assert.equal(config.parameters[1].children[0].summary, 'TransmitPower = 12 · HopTable = 0 · Channel = 0');
+
+const disable = LlrpLab.parseLlrp('0C190000000E0000002B00000007');
+assert.equal(disable.messageName, 'DISABLE_ROSPEC');
+assert.equal(disable.parameters[0].name, 'ROSpecID');
+assert.equal(disable.parameters[0].summary, '7');
 
 // ROSpec: mismo vector que LlrpWireFormatTest/LearningControllerTest y transiciones legales.
 const { RoSpecLab } = sandbox.window;
 assert.equal(
   RoSpecLab.buildAddRoSpec(7, 1),
-  '04140000004B0000000100B1004100000007000000B2001200B300050000B60009000000000000B700180001000000B80009000000000000BA000700010100ED000D01000000EE00069680');
+  '0C140000004B0000000100B1004100000007000000B2001200B300050000B60009000000000000B700180001000000B80009000000000000BA000700010100ED000D01000000EE00069680');
 const addRoSpec = LlrpLab.parseLlrp(RoSpecLab.buildAddRoSpec(7, 1));
 assert.equal(addRoSpec.messageName, 'ADD_ROSPEC');
 assert.equal(addRoSpec.parameters[0].name, 'ROSpec');
 assert.equal(addRoSpec.parameters[0].summary, 'ROSpecID = 7');
 assert.deepEqual(Array.from(addRoSpec.parameters[0].children, (p) => p.name),
   ['ROBoundarySpec', 'AISpec', 'ROReportSpec']);
+
+const filteredHex = RoSpecLab.buildAddRoSpec(7, 1, 'e280');
+assert.equal(filteredHex,
+  '0C140000006B0000000100B1006100000007000000B2001200B300050000B60009000000000000B700380001000000B80009000000000000BA002700010100DE00200000014A001A00014B001500014C000B4000000010E280014E00050000ED000D01000000EE00069680');
+const filtered = LlrpLab.parseLlrp(filteredHex);
+const filterChain = filtered.parameters[0].children[1].children[1].children[0].children[0].children[0];
+assert.equal(filterChain.name, 'C1G2Filter');
+assert.deepEqual(Array.from(filterChain.children, (p) => p.name),
+  ['C1G2TagInventoryMask', 'C1G2TagInventoryStateUnawareFilterAction']);
+assert.equal(filterChain.children[0].summary, 'MB = 1 · Pointer = 0 · bits = 16 · mask = E280');
 
 assert.equal(RoSpecLab.nextState('NONE', 'ADD_ROSPEC').state, 'DISABLED');
 assert.equal(RoSpecLab.nextState('NONE', 'START_ROSPEC').ok, false);
@@ -150,7 +177,7 @@ for (const section of viewsWithSources) {
   const links = [...block[1].matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(links.length >= 2, `la lección ${view} debe ofrecer al menos dos fuentes`);
   for (const link of links) {
-    const official = /^https:\/\/(www\.gs1\.org|docs\.oasis-open\.org|hivemq\.github\.io|docs\.oracle\.com|docs\.spring\.io)\//.test(link)
+    const official = /^https:\/\/(www\.gs1\.org|ref\.gs1\.org|docs\.oasis-open\.org|hivemq\.github\.io|docs\.oracle\.com|docs\.spring\.io)\//.test(link)
       || /^https:\/\/github\.com\/JuanPabloJimenezEsclusa\/poncio-rfid-mqtt-lab\//.test(link);
     assert.ok(official, `fuente no oficial en ${view}: ${link}`);
   }

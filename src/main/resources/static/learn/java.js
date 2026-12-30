@@ -30,17 +30,18 @@
     },
     {
       id: 'tcp', title: '3 · TCP y parseo', file: 'llrp/Llrp.java · bridge/LlrpClient.java',
-      text: 'Llrp.write construye el buffer big-endian y lo manda por el socket. Al otro lado, Llrp.read valida versión y longitud (entre 10 B y 1 MB) antes de reservar memoria, y LlrpClient parsea el informe.',
+      text: 'Antes del inventario, LlrpClient negocia LLRP 2.0 con GET_SUPPORTED_VERSION y SET_PROTOCOL_VERSION (Ver=2) y fija Ver=3. Llrp.read valida la versión según el mensaje (1 inicial, 2 negociación, 3 LLRP 2.0) y la longitud (entre 10 B y 1 MB) antes de reservar memoria.',
       code: `public static Message read(DataInputStream in) throws IOException {
   int first = in.readUnsignedShort();
   int version = (first >> 10) & 0x7;
-  if (version != VERSION) throw new IOException("Unsupported LLRP version " + version);
+  if (!isSupportedVersion(version))
+    throw new IOException("Unsupported LLRP version " + version);
   long len = in.readInt() & 0xFFFFFFFFL;
   if (len < HEADER_LEN || len > MAX_MESSAGE_LEN) throw new IOException("Invalid length");
   int id = in.readInt();
   byte[] body = new byte[(int) len - HEADER_LEN];
   in.readFully(body);
-  return new Message(first & 0x3FF, id, body);
+  return new Message(version, first & 0x3FF, id, body);
 }`,
     },
     {
