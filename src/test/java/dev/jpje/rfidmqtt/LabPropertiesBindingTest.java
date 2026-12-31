@@ -18,11 +18,11 @@ class LabPropertiesBindingTest {
   @Test
   void bindsCloudUiAndMqttEnvironmentStyleProperties() {
     final var env = new MockEnvironment()
-        .withProperty("lab.mqtt.url", MQTT_URL)
-        .withProperty("lab.mqtt.topic-root", TOPIC_ROOT)
-        .withProperty("lab.ui.ws-url", WS_URL)
-        .withProperty("lab.ui.learning-url", LEARNING_URL)
-        .withProperty("lab.ui.repository-url", REPOSITORY_URL);
+      .withProperty("lab.mqtt.url", MQTT_URL)
+      .withProperty("lab.mqtt.topic-root", TOPIC_ROOT)
+      .withProperty("lab.ui.ws-url", WS_URL)
+      .withProperty("lab.ui.learning-url", LEARNING_URL)
+      .withProperty("lab.ui.repository-url", REPOSITORY_URL);
 
     final var binder = Binder.get(env);
     final var props = binder.bind("lab", Bindable.of(LabProperties.class)).get();
@@ -37,18 +37,18 @@ class LabPropertiesBindingTest {
   @Test
   void bindsReadersAndScenariosLikeApplicationYaml() {
     final var env = new MockEnvironment()
-        .withProperty("lab.mqtt.url", "tcp://localhost:1883")
-        .withProperty("lab.mqtt.topic-root", "rfid")
-        .withProperty("lab.readers[0].id", "reader-01")
-        .withProperty("lab.readers[0].port", "5084")
-        .withProperty("lab.readers[0].antennas", "2")
-        .withProperty("lab.readers[0].virtual", "false")
-        .withProperty("lab.readers[0].report-period-ms", "250")
-        .withProperty("lab.readers[0].initial-tags", "5")
-        .withProperty("lab.readers[0].enabled", "true")
-        .withProperty("lab.scenarios.demo.seed", "7")
-        .withProperty("lab.scenarios.demo.timeline[0].atMs", "1000")
-        .withProperty("lab.scenarios.demo.timeline[0].addCount", "3");
+      .withProperty("lab.mqtt.url", "tcp://localhost:1883")
+      .withProperty("lab.mqtt.topic-root", "rfid")
+      .withProperty("lab.readers[0].id", "reader-01")
+      .withProperty("lab.readers[0].port", "5084")
+      .withProperty("lab.readers[0].antennas", "2")
+      .withProperty("lab.readers[0].virtual", "false")
+      .withProperty("lab.readers[0].report-period-ms", "250")
+      .withProperty("lab.readers[0].initial-tags", "5")
+      .withProperty("lab.readers[0].enabled", "true")
+      .withProperty("lab.scenarios.demo.seed", "7")
+      .withProperty("lab.scenarios.demo.timeline[0].atMs", "1000")
+      .withProperty("lab.scenarios.demo.timeline[0].addCount", "3");
 
     final var props = Binder.get(env).bind("lab", Bindable.of(LabProperties.class)).get();
     assertThat(props.readers()).as("bound readers").hasSize(1);

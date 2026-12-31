@@ -13,7 +13,9 @@ public record Scenario(Long seed, List<String> tags, List<Event> timeline) {
     timeline = timeline == null ? List.of() : List.copyOf(timeline);
   }
 
-  /** One change of the field at a given offset from the start of the scenario. */
+  /**
+   * One change of the field at a given offset from the start of the scenario.
+   */
   public record Event(Long atMs, List<String> add, List<String> remove, Integer addCount) {
 
     public Event {

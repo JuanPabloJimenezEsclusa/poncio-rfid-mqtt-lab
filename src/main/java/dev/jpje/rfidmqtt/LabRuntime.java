@@ -3,6 +3,7 @@ package dev.jpje.rfidmqtt;
 import java.io.IOException;
 import java.net.BindException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import dev.jpje.rfidmqtt.bridge.LlrpClient;
@@ -61,23 +62,30 @@ public class LabRuntime implements AutoCloseable {
     gateways.add(gateway);
     clients.add(client);
     LOG.info("Reader {} started: {}:{}, topics {}/{}", readerConfig.id(), readerConfig.host(), readerConfig.port(),
-        props.mqtt().topicRoot(), readerConfig.id());
+      props.mqtt().topicRoot(), readerConfig.id());
   }
 
   private VirtualLlrpReader startVirtualReader(final LabProperties.Reader readerConfig) {
+    final String bind = readerConfig.bindAddress() == null || readerConfig.bindAddress().isBlank()
+      ? "127.0.0.1" : readerConfig.bindAddress();
     final var virtual = new VirtualLlrpReader(readerConfig.port(), readerConfig.antennas(),
-        readerConfig.reportPeriodMs(), readerConfig.initialTags(), props.scenarios(), readerConfig.scenario());
+      readerConfig.reportPeriodMs(), readerConfig.initialTags(), props.scenarios(),
+      readerConfig.scenario(), bind);
     try {
       virtual.start();
     } catch (final BindException exception) {
       throw new IllegalStateException("Reader " + readerConfig.id() + " cannot listen on port " + readerConfig.port()
-          + ": port already in use. Another instance of the lab is probably running; stop it or"
-          + " change lab.readers[" + readerConfig.id() + "].port.", exception);
+        + ": port already in use. Another instance of the lab is probably running; stop it or"
+        + " change lab.readers[" + readerConfig.id() + "].port.", exception);
     } catch (final IOException exception) {
       throw new IllegalStateException("Reader " + readerConfig.id() + " cannot listen on port " + readerConfig.port(),
-          exception);
+        exception);
     }
     readers.add(virtual);
     return virtual;
+  }
+
+  public List<MqttGateway> getGateways() {
+    return Collections.unmodifiableList(gateways);
   }
 }

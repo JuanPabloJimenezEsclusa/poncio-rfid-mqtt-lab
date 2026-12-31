@@ -14,7 +14,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
-/** Arranca el contexto Spring real (sin lectores ni broker) y verifica estáticos + API didáctica. */
 @SpringBootTest(properties = {
   "lab.readers[0].enabled=false",
   "lab.readers[1].enabled=false",
@@ -34,31 +33,31 @@ class ApplicationSmokeTest {
   @Test
   void servesPanelAndLearningPages() throws Exception {
     mvc.perform(get("/"))
-        .andExpect(status().isOk());
+      .andExpect(status().isOk());
 
     mvc.perform(get("/index.html"))
-        .andExpect(status().isOk())
-        .andExpect(content().string(containsString("Ruta guiada")))
-        .andExpect(content().string(containsString("Ruta interactiva")))
-        .andExpect(content().string(containsString("Lecturas por EPC")));
+      .andExpect(status().isOk())
+      .andExpect(content().string(containsString("Ruta guiada")))
+      .andExpect(content().string(containsString("Ruta interactiva")))
+      .andExpect(content().string(containsString("Lecturas por EPC")));
 
     mvc.perform(get("/learn/index.html"))
-        .andExpect(status().isOk())
-        .andExpect(content().string(containsString("Ruta interactiva")));
+      .andExpect(status().isOk())
+      .andExpect(content().string(containsString("Ruta interactiva")));
   }
 
   @Test
   void servesLearningEpcApi() throws Exception {
     mvc.perform(get("/api/learning/epc/3074257BF7194E4000001A85"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.tagUri").value("urn:epc:tag:sgtin-96:3.0614141.812345.6789"));
+      .andExpect(status().isOk())
+      .andExpect(jsonPath("$.tagUri").value("urn:epc:tag:sgtin-96:3.0614141.812345.6789"));
   }
 
   @Test
   void servesLabConfigApi() throws Exception {
     mvc.perform(get("/api/lab/config"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.topicRoot").value("rfid"))
-        .andExpect(jsonPath("$.learningUrl").value("/learn/index.html"));
+      .andExpect(status().isOk())
+      .andExpect(jsonPath("$.topicRoot").value("rfid"))
+      .andExpect(jsonPath("$.learningUrl").value("/learn/index.html"));
   }
 }

@@ -19,7 +19,7 @@ class MqttGatewayTest {
   private static final int DEFAULT_QOS = 0;
   private static final int INVALID_QOS = 3;
   private static final LabProperties.Mqtt MQTT =
-      new LabProperties.Mqtt("tcp://127.0.0.1:1", "rfid", null, null, null);
+    new LabProperties.Mqtt("tcp://127.0.0.1:1", "rfid", null, null, null, null, null);
 
   @Test
   void disconnectedGatewayDropsPublishes() {
@@ -29,7 +29,7 @@ class MqttGatewayTest {
     try {
       assertThat(gateway.isConnected()).as("gateway connected flag").isFalse();
       assertThat(gateway.publish(TOPIC, "{}", DEFAULT_QOS, false).isDone())
-          .as("publish dropped while disconnected").isTrue();
+        .as("publish dropped while disconnected").isTrue();
     } finally {
       gateway.close();
     }
@@ -42,9 +42,9 @@ class MqttGatewayTest {
 
     try {
       assertThatThrownBy(() -> gateway.publish(TOPIC, "{}", INVALID_QOS, false))
-          .as("publish with invalid QoS")
-          .isInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining("QoS");
+        .as("publish with invalid QoS")
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("QoS");
     } finally {
       gateway.close();
     }
@@ -57,8 +57,8 @@ class MqttGatewayTest {
 
     assertThatCode(() -> {
       gateway.onReads(List.of(
-          new TagRead(VALID_EPC, 1, -50, FIRST_SEEN_UTC_MICROS, 2),
-          new TagRead(OTHER_EPC, 2, -60, FIRST_SEEN_UTC_MICROS, 1)));
+        new TagRead(VALID_EPC, 1, -50, FIRST_SEEN_UTC_MICROS, 2),
+        new TagRead(OTHER_EPC, 2, -60, FIRST_SEEN_UTC_MICROS, 1)));
       gateway.onState("CONNECTED", "detail");
       gateway.close();
     }).as("disconnected callbacks and close").doesNotThrowAnyException();
@@ -67,20 +67,20 @@ class MqttGatewayTest {
   @Test
   void acceptsAuthAndTlsConfigurations() {
     assertThatCode(() -> {
-      new MqttGateway(new LabProperties.Mqtt("tcp://127.0.0.1:1", "rfid", "user", null, null), "r1").close();
-      new MqttGateway(new LabProperties.Mqtt("tcp://127.0.0.1:1", "rfid", "user", "pass", null), "r2").close();
-      new MqttGateway(new LabProperties.Mqtt("ssl://127.0.0.1:8883", "rfid", null, null, null), "r3").close();
+      new MqttGateway(new LabProperties.Mqtt("tcp://127.0.0.1:1", "rfid", "user", null, null, null, null), "r1").close();
+      new MqttGateway(new LabProperties.Mqtt("tcp://127.0.0.1:1", "rfid", "user", "pass", null, null, null), "r2").close();
+      new MqttGateway(new LabProperties.Mqtt("ssl://127.0.0.1:8883", "rfid", null, null, null, null, null), "r3").close();
     }).as("auth and TLS configurations").doesNotThrowAnyException();
   }
 
   @Test
   void rejectsUnreadableCaCertificate() {
     final var invalidCaConfig =
-        new LabProperties.Mqtt("tcp://127.0.0.1:1", "rfid", null, null, "/does/not/exist.pem");
+      new LabProperties.Mqtt("tcp://127.0.0.1:1", "rfid", null, null, "/does/not/exist.pem", null, null);
 
     assertThatThrownBy(() -> new MqttGateway(invalidCaConfig, "r4"))
-        .as("missing CA certificate")
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("Cannot read CA certificate");
+      .as("missing CA certificate")
+      .isInstanceOf(IllegalStateException.class)
+      .hasMessageContaining("Cannot read CA certificate");
   }
 }

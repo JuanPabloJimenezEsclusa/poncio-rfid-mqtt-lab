@@ -14,11 +14,14 @@ public record LabProperties(Mqtt mqtt, List<Reader> readers, Map<String, Scenari
     scenarios = scenarios == null ? Map.of() : Map.copyOf(scenarios);
   }
 
-  public record Mqtt(String url, String topicRoot, String username, String password, String caCert) {
+  public record Mqtt(String url, String topicRoot, String username, String password, String caCert,
+                     String clientCert, String clientKey) {
   }
 
-  /** One reader: virtual means this process runs the emulator on {@code port}. */
-  public record Reader(String id, String host, int port, Boolean virtual, int antennas,
+  /**
+   * One reader: virtual means this process runs the emulator on {@code port}.
+   */
+  public record Reader(String id, String host, int port, String bindAddress, Boolean virtual, int antennas,
                        long reportPeriodMs, int initialTags, String scenario, Boolean enabled) {
 
     public Reader {

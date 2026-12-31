@@ -2,7 +2,9 @@ package dev.jpje.rfidmqtt.learning;
 
 import java.util.Map;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -11,7 +13,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Small Java endpoints behind the teaching tools of the panel and interactive route. */
+/**
+ * Small Java endpoints behind the teaching tools of the panel and interactive route.
+ */
 @RestController
 @RequestMapping("/api/learning")
 public class LearningController {
@@ -32,8 +36,10 @@ public class LearningController {
   }
 
   @GetMapping("/llrp/schema")
-  public LlrpSchemaService.Schema llrpSchema() {
-    return schema.schema();
+  public ResponseEntity<LlrpSchemaService.Schema> llrpSchema() {
+    final var headers = new HttpHeaders();
+    headers.setCacheControl("public, max-age=3600");
+    return new ResponseEntity<>(schema.schema(), headers, HttpStatus.OK);
   }
 
   @GetMapping("/llrp/rospec")

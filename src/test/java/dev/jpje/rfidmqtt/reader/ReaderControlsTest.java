@@ -11,7 +11,6 @@ import java.util.stream.IntStream;
 import dev.jpje.rfidmqtt.llrp.TagRead;
 import org.junit.jupiter.api.Test;
 
-/** The knobs a real reader exposes (power, Select, memory) behave as the lab describes. */
 class ReaderControlsTest {
 
   private static final String SGTIN = "sgtin:1.8400000.008595.12";
@@ -28,6 +27,12 @@ class ReaderControlsTest {
   private static final int TID_HEX_LENGTH = 24;
   private static final int USER_HEX_LENGTH = 8;
 
+  private static int readsOver(final VirtualLlrpReader reader, final int rounds) {
+    return IntStream.range(0, rounds)
+      .map(_ -> reader.readRound().size())
+      .sum();
+  }
+
   @Test
   void lowerPowerSeesFewerTags() {
     final var strong = new VirtualLlrpReader(0, 1, 100, 200);
@@ -35,11 +40,11 @@ class ReaderControlsTest {
     weak.setPower(0, LOW_POWER_DBM);
 
     assertThat(readsOver(strong, ROUNDS)).as("reads at default power")
-        .isGreaterThan(readsOver(weak, ROUNDS) * 2);
+      .isGreaterThan(readsOver(weak, ROUNDS) * 2);
     assertThat(strong.readRound()).as("strong RSSI values")
-        .allSatisfy(read -> assertThat(read.peakRssi()).isBetween(-75, -35));
+      .allSatisfy(read -> assertThat(read.peakRssi()).isBetween(-75, -35));
     assertThat(weak.readRound()).as("weak RSSI values")
-        .allSatisfy(read -> assertThat(read.peakRssi()).isLessThan(-60));
+      .allSatisfy(read -> assertThat(read.peakRssi()).isLessThan(-60));
   }
 
   @Test
@@ -50,7 +55,7 @@ class ReaderControlsTest {
 
     assertThat(readsOver(reader, 10)).as("matching reads").isPositive();
     assertThat(reader.readRound()).as("filtered EPCs")
-        .allSatisfy(read -> assertThat(read.epcHex()).startsWith(SELECT_PREFIX));
+      .allSatisfy(read -> assertThat(read.epcHex()).startsWith(SELECT_PREFIX));
   }
 
   @Test
@@ -76,9 +81,9 @@ class ReaderControlsTest {
 
       final Map<String, Object> config = reader.config();
       assertThat(config).as("reader config")
-          .containsEntry("filter", OTHER_PREFIX)
-          .containsEntry("readTid", true)
-          .containsEntry("readUser", false);
+        .containsEntry("filter", OTHER_PREFIX)
+        .containsEntry("readTid", true)
+        .containsEntry("readUser", false);
       assertThat((List<?>) config.get("antennas")).as("antenna configs").hasSize(2);
       assertThat(reader.power(1)).as("applied power").isEqualTo(APPLIED_POWER_DBM);
       assertThat(reader.power(2)).as("default power").isEqualTo(DEFAULT_POWER_DBM);
@@ -116,9 +121,9 @@ class ReaderControlsTest {
   void rejectsPowerForUnknownAntenna() throws IOException {
     try (var reader = new VirtualLlrpReader(0, 2, 100, 0)) {
       assertThatThrownBy(() -> reader.setPower(3, 10))
-          .as("power for unknown antenna")
-          .isInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining("antenna 0..2");
+        .as("power for unknown antenna")
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("antenna 0..2");
     }
   }
 
@@ -136,15 +141,9 @@ class ReaderControlsTest {
   void rejectsMissingScenario() throws IOException {
     try (var reader = new VirtualLlrpReader(0, 2, 100, 0)) {
       assertThatThrownBy(() -> reader.applyScenario("missing"))
-          .as("unknown scenario")
-          .isInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining("Unknown scenario");
+        .as("unknown scenario")
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("Unknown scenario");
     }
-  }
-
-  private static int readsOver(final VirtualLlrpReader reader, final int rounds) {
-    return IntStream.range(0, rounds)
-        .map(round -> reader.readRound().size())
-        .sum();
   }
 }
