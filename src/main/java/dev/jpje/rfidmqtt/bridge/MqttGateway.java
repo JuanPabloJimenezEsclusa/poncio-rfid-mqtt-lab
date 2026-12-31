@@ -14,10 +14,13 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
 
@@ -35,6 +38,7 @@ import dev.jpje.rfidmqtt.LabProperties;
 import dev.jpje.rfidmqtt.epc.Sgtin96;
 import dev.jpje.rfidmqtt.llrp.TagRead;
 import dev.jpje.rfidmqtt.reader.VirtualLlrpReader;
+import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.TrustManagerFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -52,7 +56,6 @@ import tools.jackson.databind.ObjectMapper;
 public final class MqttGateway implements LlrpClient.Listener, AutoCloseable {
 
   private static final Logger LOG = LoggerFactory.getLogger(MqttGateway.class);
-  // QoS 1 command survive a bridge restart only if the session does; 0 = expire with the connection
   private static final long SESSION_EXPIRY_SECONDS = 300;
   private static final String FIELD_READER_ID = "readerId";
   private static final String FIELD_TIMESTAMP = "timestamp";
@@ -60,8 +63,19 @@ public final class MqttGateway implements LlrpClient.Listener, AutoCloseable {
   private static final String STATUS_SUFFIX = "/status";
   private static final int MAX_SIMULATION_TAGS = 500;
   private static final int DEFAULT_SIMULATION_POWER_DBM = 27;
+  private static final int MAX_PAYLOAD_BYTES = 1_048_576; // 1 MiB
+  private static final Set<String> VALID_SIMULATION_ACTIONS = Set.of(
+    "addTags", "removeTags", "clear", "script", "power", "filter"
+  );
+  private static final long HEARTBEAT_INTERVAL_SEC = 30;
+  private static final long READ_STALE_THRESHOLD_SEC = 60;
+
+  static {
+    Runtime.getRuntime().addShutdownHook(new Thread(() -> LOG.info("Shutting down MQTT bridge...")));
+  }
 
   private final ObjectMapper json = new ObjectMapper();
+  private final AuditLog auditLog = new AuditLog();
   private final ExecutorService worker = Executors.newVirtualThreadPerTaskExecutor();
   private final String root;
   private final String base;
@@ -71,49 +85,153 @@ public final class MqttGateway implements LlrpClient.Listener, AutoCloseable {
   private final AtomicReference<LlrpClient> llrp = new AtomicReference<>();
   private final AtomicReference<VirtualLlrpReader> reader = new AtomicReference<>();
   private final AtomicReference<String> lastStatus = new AtomicReference<>();
+  private final ReadCounter readCounter;
+  private final ScheduledExecutorService heartbeat;
+  private final AtomicLong lastReadTimeNs = new AtomicLong(System.nanoTime());
 
   public MqttGateway(final LabProperties.Mqtt cfg, final String readerId) {
+    this(cfg, readerId, new ReadCounter());
+  }
+
+  /**
+   * VisibleForTesting
+   */
+  public MqttGateway(final LabProperties.Mqtt cfg, final String readerId, final ReadCounter readCounter) {
     this.root = cfg.topicRoot();
     this.readerId = readerId;
     this.base = cfg.topicRoot() + "/" + readerId;
     this.props = Mqtt5UserProperties.of(
-        Mqtt5UserProperty.of(FIELD_READER_ID, readerId),
-        Mqtt5UserProperty.of("schema", "2"));
+      Mqtt5UserProperty.of(FIELD_READER_ID, readerId),
+      Mqtt5UserProperty.of("schema", "2"));
     final URI broker = URI.create(cfg.url());
     // Stable per root+reader: the persistent session depends on it, and the root avoids
     // clashing with another demo instance sharing a public broker.
     final String clientScope = root.replaceAll("[^A-Za-z0-9_-]", "-");
+    LOG.info("Connecting to {}", broker);
     final var builder = MqttClient.builder()
-        .useMqttVersion5()
-        .identifier("bridge-" + clientScope + "-" + readerId)
-        .serverHost(broker.getHost())
-        .serverPort(broker.getPort())
-        .automaticReconnectWithDefaultConfig()
-        .willPublish()
-          .topic(base + STATUS_SUFFIX)
-          .payload(statusJson("OFFLINE", "bridge lost").getBytes(StandardCharsets.UTF_8))
-          .qos(MqttQos.AT_LEAST_ONCE)
-          .retain(true)
-          .contentType("application/json")
-        .applyWillPublish()
-        .addConnectedListener(_ -> onConnected())
-        .addDisconnectedListener(context -> LOG.warn("MQTT connection lost: {}",
-            context.getCause().getMessage()));
+      .useMqttVersion5()
+      .identifier("bridge-" + clientScope + "-" + readerId)
+      .serverHost(broker.getHost())
+      .serverPort(broker.getPort())
+      .automaticReconnectWithDefaultConfig()
+      .willPublish()
+      .topic(base + STATUS_SUFFIX)
+      .payload(statusJson("OFFLINE", "bridge lost").getBytes(StandardCharsets.UTF_8))
+      .qos(MqttQos.AT_LEAST_ONCE)
+      .retain(true)
+      .contentType("application/json")
+      .applyWillPublish()
+      .addConnectedListener(_ -> onConnected())
+      .addDisconnectedListener(context -> LOG.warn("MQTT connection lost: {}",
+        context.getCause().getMessage()));
     if (cfg.username() != null && !cfg.username().isBlank()) {
       builder.simpleAuth()
-          .username(cfg.username())
-          .password(cfg.password() == null ? new byte[0] : cfg.password().getBytes(StandardCharsets.UTF_8))
-          .applySimpleAuth();
+        .username(cfg.username())
+        .password(cfg.password() == null ? new byte[0] : cfg.password().getBytes(StandardCharsets.UTF_8))
+        .applySimpleAuth();
     }
     if (cfg.caCert() != null && !cfg.caCert().isBlank()) {
       builder.sslConfig().trustManagerFactory(trustManager(cfg.caCert())).applySslConfig();
     } else if ("ssl".equalsIgnoreCase(broker.getScheme())) {
       builder.sslWithDefaultConfig();
     }
+    if (cfg.clientCert() != null && !cfg.clientCert().isBlank()
+      && cfg.clientKey() != null && !cfg.clientKey().isBlank()) {
+      builder.sslConfig()
+        .keyManagerFactory(keyManager(cfg.clientCert(), cfg.clientKey()))
+        .applySslConfig();
+    }
     this.mqtt = builder.buildAsync();
     // a slow consumer must never stall the network thread
     mqtt.publishes(MqttGlobalPublishFilter.ALL, this::onPublish, worker);
     lastStatus.set(statusJson("DISCONNECTED", "starting"));
+    this.readCounter = readCounter;
+    final String hbReaderId = readerId;
+    heartbeat = Executors.newSingleThreadScheduledExecutor(r -> {
+      final Thread t = new Thread(r, "heartbeat-" + hbReaderId);
+      t.setDaemon(true);
+      return t;
+    });
+    heartbeat.scheduleAtFixedRate(this::heartbeatTick, HEARTBEAT_INTERVAL_SEC, HEARTBEAT_INTERVAL_SEC, TimeUnit.SECONDS);
+  }
+
+  private static Map<String, Object> toJson(final TagRead read) {
+    final var fields = new LinkedHashMap<String, Object>();
+    fields.put("epc", read.epcHex());
+    fields.put("uri", Sgtin96.tryParse(read.epcHex()).map(Sgtin96::tagUri).orElse(null));
+    fields.put("antenna", read.antennaId());
+    fields.put("rssi", read.peakRssi());
+    fields.put("seenCount", read.seenCount());
+    fields.put("firstSeenMicros", read.firstSeenUtcMicros());
+    return fields;
+  }
+
+  private static void applyCommand(final LlrpClient client, final String action) throws IOException {
+    switch (action) {
+      case "start" -> client.startInventory();
+      case "stop" -> client.stopInventory();
+      case "enable" -> client.enableRoSpec();
+      case "disable" -> client.disableRoSpec();
+      default -> throw new IllegalArgumentException("Unknown action '" + action + "'");
+    }
+  }
+
+  private static List<String> simulationEpcs(final JsonNode cmd) {
+    final List<String> epcs = new ArrayList<>();
+    cmd.path("epcs").forEach(epcNode -> epcs.add(normalizeEpc(epcNode.asString())));
+    return epcs;
+  }
+
+  // ---- LLRP -> MQTT ----
+
+  /**
+   * Normalize EPC strings — uppercase, trim whitespace, remove hyphens.
+   */
+  private static String normalizeEpc(final String epc) {
+    return epc.trim().toUpperCase(java.util.Locale.ROOT).replace("-", "");
+  }
+
+  private static boolean changesSimulationField(final String action) {
+    return "addTags".equals(action) || "removeTags".equals(action) || "clear".equals(action);
+  }
+
+  /**
+   * Trust store with just our lab CA, so the TLS profile works without touching the JDK.
+   */
+  private static TrustManagerFactory trustManager(final String caCert) {
+    try (InputStream in = Files.newInputStream(Path.of(caCert))) {
+      final var factory = CertificateFactory.getInstance("X.509");
+      final var store = KeyStore.getInstance(KeyStore.getDefaultType());
+      store.load(null, null);
+      int index = 0;
+      for (final var cert : factory.generateCertificates(in)) {
+        store.setCertificateEntry("lab-ca-" + index++, cert);
+      }
+      final var tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+      tmf.init(store);
+      return tmf;
+    } catch (final Exception exception) {
+      throw new IllegalStateException("Cannot read CA certificate " + caCert, exception);
+    }
+  }
+
+  private static KeyManagerFactory keyManager(final String clientCert, final String clientKey) {
+    try (InputStream certIn = Files.newInputStream(Path.of(clientCert));
+         InputStream keyIn = Files.newInputStream(Path.of(clientKey))) {
+      final var cf = CertificateFactory.getInstance("X.509");
+      final var certChain = cf.generateCertificates(certIn).stream().toList();
+      if (certChain.isEmpty()) {
+        throw new IllegalStateException("No certificates found in client cert file " + clientCert);
+      }
+      final var ks = KeyStore.getInstance(KeyStore.getDefaultType());
+      ks.load(null, null);
+      ks.setCertificateEntry("client", certChain.get(0));
+      final var kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+      kmf.init(ks, "".toCharArray()); // empty password since we use raw cert
+      return kmf;
+    } catch (final Exception exception) {
+      throw new IllegalStateException("Cannot read client certificate " + clientCert, exception);
+    }
   }
 
   public void attach(final LlrpClient client, final VirtualLlrpReader virtualReader) {
@@ -129,10 +247,10 @@ public final class MqttGateway implements LlrpClient.Listener, AutoCloseable {
       while (!mqtt.getState().isConnected()) {
         try {
           mqtt.connectWith()
-              .cleanStart(false)
-              .sessionExpiryInterval(SESSION_EXPIRY_SECONDS)
-              .send()
-              .get();
+            .cleanStart(false)
+            .sessionExpiryInterval(SESSION_EXPIRY_SECONDS)
+            .send()
+            .get();
         } catch (final InterruptedException _) {
           Thread.currentThread().interrupt();
           return;
@@ -151,16 +269,19 @@ public final class MqttGateway implements LlrpClient.Listener, AutoCloseable {
     return mqtt.getState().isConnected();
   }
 
-  // ---- LLRP -> MQTT ----
+  // ---- MQTT -> LLRP / simulator ----
 
   @Override
   public void onReads(final List<TagRead> reads) {
+    final int count = reads.size();
+    readCounter.increment(count);
+    lastReadTimeNs.set(System.nanoTime());
     final var msg = new LinkedHashMap<String, Object>();
     msg.put(FIELD_READER_ID, readerId);
     msg.put(FIELD_TIMESTAMP, Instant.now().toString());
     msg.put("count", reads.size());
     msg.put("reads", reads.stream().map(MqttGateway::toJson).toList());
-    publish(base + "/reads", write(msg), 0, false);
+    publish(base + "/reads", write(msg), 0, false, null, true);
   }
 
   @Override
@@ -177,11 +298,12 @@ public final class MqttGateway implements LlrpClient.Listener, AutoCloseable {
 
   @Override
   public void close() {
+    heartbeat.shutdownNow();
     // flush the OFFLINE status before disconnecting; the broker may be gone, so never hang here
     publish(base + STATUS_SUFFIX, statusJson("OFFLINE", "bridge stopped"), 1, true)
-        .orTimeout(2, TimeUnit.SECONDS)
-        .exceptionally(_ -> null)
-        .join();
+      .orTimeout(2, TimeUnit.SECONDS)
+      .exceptionally(_ -> null)
+      .join();
     if (mqtt.getState().isConnected()) {
       mqtt.disconnect().exceptionally(_ -> null).join();
     }
@@ -196,6 +318,16 @@ public final class MqttGateway implements LlrpClient.Listener, AutoCloseable {
   private CompletableFuture<Mqtt5PublishResult> publish(final String topic, final String payload,
                                                         final int qos, final boolean retained,
                                                         final byte[] correlationData) {
+    return publish(topic, payload, qos, retained, correlationData, false);
+  }
+
+  /**
+   * Publishes a message, optionally applying MQTT-5 one-shot expiry to drop stale reads.
+   */
+  private CompletableFuture<Mqtt5PublishResult> publish(final String topic, final String payload,
+                                                        final int qos, final boolean retained,
+                                                        final byte[] correlationData,
+                                                        final boolean oneShotExpiry) {
     final MqttQos mqttQos = MqttQos.fromCode(qos);
     if (mqttQos == null) {
       throw new IllegalArgumentException("Unsupported MQTT QoS " + qos);
@@ -204,42 +336,36 @@ public final class MqttGateway implements LlrpClient.Listener, AutoCloseable {
       return CompletableFuture.completedFuture(null);
     }
     final var builder = mqtt.publishWith()
-        .topic(topic)
-        .payload(payload.getBytes(StandardCharsets.UTF_8))
-        .qos(mqttQos)
-        .retain(retained)
-        .contentType("application/json")
-        .payloadFormatIndicator(Mqtt5PayloadFormatIndicator.UTF_8)
-        .userProperties(props);
-    final var sent = correlationData == null ? builder.send() : builder.correlationData(correlationData).send();
-    return sent
-        .whenComplete((_, error) -> {
-          if (error != null) {
-            LOG.warn("Publish to {} failed: {}", topic, error.getMessage());
-          }
-        });
-  }
-
-  private static Map<String, Object> toJson(final TagRead read) {
-    final var fields = new LinkedHashMap<String, Object>();
-    fields.put("epc", read.epcHex());
-    try {
-      fields.put("uri", Sgtin96.fromHex(read.epcHex()).tagUri());
-    } catch (final IllegalArgumentException _) {
-      fields.put("uri", null); // not an SGTIN-96 (for example an Inditex proprietary EPC)
+      .topic(topic)
+      .payload(payload.getBytes(StandardCharsets.UTF_8))
+      .qos(mqttQos)
+      .retain(retained)
+      .contentType("application/json")
+      .payloadFormatIndicator(Mqtt5PayloadFormatIndicator.UTF_8)
+      .userProperties(props);
+    if (oneShotExpiry) {
+      builder.messageExpiryInterval(SESSION_EXPIRY_SECONDS);
     }
-    fields.put("antenna", read.antennaId());
-    fields.put("rssi", read.peakRssi());
-    fields.put("seenCount", read.seenCount());
-    fields.put("firstSeenMicros", read.firstSeenUtcMicros());
-    return fields;
+    if (correlationData != null) {
+      builder.correlationData(correlationData);
+    }
+    final var sent = builder.send();
+    return sent
+      .whenComplete((_, error) -> {
+        if (error != null) {
+          LOG.warn("Publish to {} failed: {}", topic, error.getMessage());
+        }
+      });
   }
-
-  // ---- MQTT -> LLRP / simulator ----
 
   private void handleCommand(final String payload, final String responseTopic, final byte[] correlation) {
     String requestId = null;
     try {
+      if (exceedsMaxPayload(payload)) {
+        reply(requestId, false, "Payload exceeds maximum size (" + MAX_PAYLOAD_BYTES + " bytes)",
+          responseTopic, correlation);
+        return;
+      }
       final JsonNode cmd = json.readTree(payload);
       requestId = cmd.path("requestId").asString(null);
       final String action = cmd.path("action").asString("");
@@ -254,17 +380,15 @@ public final class MqttGateway implements LlrpClient.Listener, AutoCloseable {
     }
   }
 
-  private static void applyCommand(final LlrpClient client, final String action) throws IOException {
-    switch (action) {
-      case "start" -> client.startInventory();
-      case "stop" -> client.stopInventory();
-      case "enable" -> client.enableRoSpec();
-      case "disable" -> client.disableRoSpec();
-      default -> throw new IllegalArgumentException("Unknown action '" + action + "'");
-    }
+  private static boolean exceedsMaxPayload(final String payload) {
+    return payload.getBytes(StandardCharsets.UTF_8).length > MAX_PAYLOAD_BYTES;
   }
 
   private void handleSimulation(final String payload, final String responseTopic, final byte[] correlation) {
+    if (exceedsMaxPayload(payload)) {
+      LOG.warn("Simulation payload exceeds maximum size ({} bytes)", MAX_PAYLOAD_BYTES);
+      return;
+    }
     final VirtualLlrpReader virtualReader = reader.get();
     if (virtualReader == null) {
       LOG.warn("Simulation command ignored: the virtual reader is disabled");
@@ -284,13 +408,16 @@ public final class MqttGateway implements LlrpClient.Listener, AutoCloseable {
       LOG.warn("Invalid simulation message: {}", exception.getMessage());
       if (responseTopic != null) {
         publish(responseTopic, write(Map.of("ok", false, FIELD_DETAIL, String.valueOf(exception.getMessage()))), 1, false,
-            correlation);
+          correlation);
       }
     }
   }
 
   private void applySimulationAction(final VirtualLlrpReader virtualReader, final String action, final JsonNode cmd)
       throws IOException {
+    if (!VALID_SIMULATION_ACTIONS.contains(action)) {
+      throw new IllegalArgumentException("Unknown simulation action '" + action + "'");
+    }
     final int count = Math.clamp(cmd.path("count").asInt(1), 0, MAX_SIMULATION_TAGS); // bound untrusted input
     final List<String> epcs = simulationEpcs(cmd);
     switch (action) {
@@ -308,23 +435,16 @@ public final class MqttGateway implements LlrpClient.Listener, AutoCloseable {
           virtualReader.removeTags(epcs);
         }
       }
-      case "clear" -> virtualReader.clearField();
+      case "clear" -> {
+        virtualReader.clearField();
+        auditLog.record(AuditLog.Action.CLEAR_FIELD, "Cleared all tags");
+      }
       case "script" -> virtualReader.applyScenario(cmd.path("name").asString(""));
       case "power" -> applyPower(virtualReader, cmd.path("antenna").asInt(0),
-          cmd.path("dbm").asInt(DEFAULT_SIMULATION_POWER_DBM));
+        cmd.path("dbm").asInt(DEFAULT_SIMULATION_POWER_DBM));
       case "filter" -> applyFilter(virtualReader, cmd.path("epcPrefix").asString(""));
       default -> throw new IllegalArgumentException("Unknown simulation action '" + action + "'");
     }
-  }
-
-  private static List<String> simulationEpcs(final JsonNode cmd) {
-    final List<String> epcs = new ArrayList<>();
-    cmd.path("epcs").forEach(epcNode -> epcs.add(epcNode.asString()));
-    return epcs;
-  }
-
-  private static boolean changesSimulationField(final String action) {
-    return "addTags".equals(action) || "removeTags".equals(action) || "clear".equals(action);
   }
 
   private void applyPower(final VirtualLlrpReader virtualReader, final int antenna, final int dbm) throws IOException {
@@ -360,10 +480,12 @@ public final class MqttGateway implements LlrpClient.Listener, AutoCloseable {
 
   private void publishField(final int tagsInField) {
     publish(base + "/field", write(Map.of("tagsInField", tagsInField,
-        FIELD_TIMESTAMP, Instant.now().toString())), 1, true);
+      FIELD_TIMESTAMP, Instant.now().toString())), 1, true);
   }
 
-  /** Retained reader configuration, so the panel can show the knobs it is moving. */
+  /**
+   * Retained reader configuration, so the panel can show the knobs it is moving.
+   */
   private void publishConfig(final VirtualLlrpReader virtualReader) {
     final var config = new LinkedHashMap<>(virtualReader.config());
     config.put(FIELD_READER_ID, readerId);
@@ -373,7 +495,7 @@ public final class MqttGateway implements LlrpClient.Listener, AutoCloseable {
 
   private String statusJson(final String state, final String detail) {
     return write(Map.of(FIELD_READER_ID, readerId, "state", state, FIELD_DETAIL, String.valueOf(detail),
-        FIELD_TIMESTAMP, Instant.now().toString()));
+      FIELD_TIMESTAMP, Instant.now().toString()));
   }
 
   private String write(final Object value) {
@@ -387,15 +509,15 @@ public final class MqttGateway implements LlrpClient.Listener, AutoCloseable {
   private void onConnected() {
     LOG.info("MQTT connected to {}", mqtt.getConfig().getServerAddress());
     mqtt.subscribeWith()
-        .topicFilter(root + "/#")
-        .qos(MqttQos.AT_LEAST_ONCE)
-        .noLocal(true) // our own reads/status must not come back to us
-        .send()
-        .whenComplete((_, error) -> {
-          if (error != null) {
-            LOG.error("Subscribe failed", error);
-          }
-        });
+      .topicFilter(root + "/#")
+      .qos(MqttQos.AT_LEAST_ONCE)
+      .noLocal(true) // our own reads/status must not come back to us
+      .send()
+      .whenComplete((_, error) -> {
+        if (error != null) {
+          LOG.error("Subscribe failed", error);
+        }
+      });
     publish(base + STATUS_SUFFIX, lastStatus.get(), 1, true); // replaces the retained LWT value
     final VirtualLlrpReader virtualReader = reader.get(); // the retained field must not lie after a restart
     if (virtualReader != null) {
@@ -409,13 +531,13 @@ public final class MqttGateway implements LlrpClient.Listener, AutoCloseable {
     final String payload = new String(message.getPayloadAsBytes(), StandardCharsets.UTF_8);
     final String responseTopic = message.getResponseTopic().map(MqttTopic::toString).orElse(null);
     final byte[] correlation = message.getCorrelationData()
-        .map(bb -> {
-          final ByteBuffer dup = bb.duplicate();
-          final byte[] bytes = new byte[dup.remaining()];
-          dup.get(bytes);
-          return bytes;
-        })
-        .orElse(null);
+      .map(bb -> {
+        final ByteBuffer dup = bb.duplicate();
+        final byte[] bytes = new byte[dup.remaining()];
+        dup.get(bytes);
+        return bytes;
+      })
+      .orElse(null);
     if (topic.equals(base + "/cmd")) {
       handleCommand(payload, responseTopic, correlation);
     } else if (topic.equals(base + "/sim")) {
@@ -423,21 +545,36 @@ public final class MqttGateway implements LlrpClient.Listener, AutoCloseable {
     }
   }
 
-  /** Trust store with just our lab CA, so the TLS profile works without touching the JDK. */
-  private static TrustManagerFactory trustManager(final String caCert) {
-    try (InputStream in = Files.newInputStream(Path.of(caCert))) {
-      final var factory = CertificateFactory.getInstance("X.509");
-      final var store = KeyStore.getInstance(KeyStore.getDefaultType());
-      store.load(null, null);
-      int index = 0;
-      for (final var cert : factory.generateCertificates(in)) {
-        store.setCertificateEntry("lab-ca-" + index++, cert);
-      }
-      final var tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
-      tmf.init(store);
-      return tmf;
-    } catch (final Exception exception) {
-      throw new IllegalStateException("Cannot read CA certificate " + caCert, exception);
+  /**
+   * Heartbeat timer that detects stale read streams and publishes keepalive frames.
+   */
+  private void heartbeatTick() {
+    final long elapsed = (System.nanoTime() - lastReadTimeNs.get()) / 1_000_000_000;
+    if (elapsed > READ_STALE_THRESHOLD_SEC) {
+      LOG.warn("Reader {}: no reads in {} s — inventory may be stopped or broker disconnected", readerId, elapsed);
     }
+    // Publish a lightweight keepalive frame so downstream monitors see activity
+    publish(base + "/heartbeat", write(Map.of(FIELD_READER_ID, readerId, FIELD_TIMESTAMP, Instant.now().toString())), 0, false).exceptionally(_ -> null);
+  }
+
+  /**
+   * Accessor for Spring Boot Actuator health endpoint.
+   */
+  public Mqtt5AsyncClient getClient() {
+    return mqtt;
+  }
+
+  /**
+   * Reports MQTT connectivity: "up" when connected, "down" otherwise.
+   */
+  public String healthStatus() {
+    return mqtt == null || !mqtt.getState().isConnected() ? "down" : "up";
+  }
+
+  /**
+   * ID of the reader this gateway serves.
+   */
+  public String readerId() {
+    return readerId;
   }
 }

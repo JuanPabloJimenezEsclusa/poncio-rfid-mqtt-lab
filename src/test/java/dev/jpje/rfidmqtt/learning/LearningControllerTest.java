@@ -2,6 +2,7 @@ package dev.jpje.rfidmqtt.learning;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -12,6 +13,7 @@ import dev.jpje.rfidmqtt.llrp.Llrp;
 import dev.jpje.rfidmqtt.llrp.LlrpMessages;
 import dev.jpje.rfidmqtt.llrp.TagRead;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -32,11 +34,11 @@ class LearningControllerTest {
   @Test
   void explainsSgtinExample() throws Exception {
     mvc.perform(get(ENDPOINT_EPC + SGTIN_HEX))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.sgtin96").value(true))
-        .andExpect(jsonPath("$.tagUri").value(SGTIN_URI))
-        .andExpect(jsonPath("$.segments.length()").value(6))
-        .andExpect(jsonPath("$.segments[0].name").value("Header"));
+      .andExpect(status().isOk())
+      .andExpect(jsonPath("$.sgtin96").value(true))
+      .andExpect(jsonPath("$.tagUri").value(SGTIN_URI))
+      .andExpect(jsonPath("$.segments.length()").value(6))
+      .andExpect(jsonPath("$.segments[0].name").value("Header"));
   }
 
   @Test
@@ -51,36 +53,36 @@ class LearningControllerTest {
   @Test
   void rejectsMalformedEpcHex() throws Exception {
     mvc.perform(get(ENDPOINT_EPC + "1234"))
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.error").exists());
+      .andExpect(status().isBadRequest())
+      .andExpect(jsonPath("$.error").exists());
   }
 
   @Test
   void decodesStartRoSpecFrame() throws Exception {
     mvc.perform(get(ENDPOINT_LLRP + START_ROSPEC_HEX))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.version").value(3))
-        .andExpect(jsonPath("$.messageType").value(Llrp.START_ROSPEC))
-        .andExpect(jsonPath("$.messageName").value("START_ROSPEC"))
-        .andExpect(jsonPath("$.messageId").value(42))
-        .andExpect(jsonPath("$.lengthValid").value(true))
-        .andExpect(jsonPath("$.parameters[0].name").value("ROSpecID"))
-        .andExpect(jsonPath("$.parameters[0].summary").value("1"));
+      .andExpect(status().isOk())
+      .andExpect(jsonPath("$.version").value(3))
+      .andExpect(jsonPath("$.messageType").value(Llrp.START_ROSPEC))
+      .andExpect(jsonPath("$.messageName").value("START_ROSPEC"))
+      .andExpect(jsonPath("$.messageId").value(42))
+      .andExpect(jsonPath("$.lengthValid").value(true))
+      .andExpect(jsonPath("$.parameters[0].name").value("ROSpecID"))
+      .andExpect(jsonPath("$.parameters[0].summary").value("1"));
   }
 
   @Test
   void decodesRoAccessReport() {
     final var read = new TagRead(SGTIN_HEX, 3, -52, 1_700_000_000_000_000L, 4);
     final byte[] report = Llrp.encode(new Llrp.Message(Llrp.RO_ACCESS_REPORT, 5,
-        LlrpMessages.roAccessReport(1, List.of(read))));
+      LlrpMessages.roAccessReport(1, List.of(read))));
     final var explanation = llrp.explain(HexFormat.of().formatHex(report));
 
     assertThat(explanation.messageName()).as("message name").isEqualTo("RO_ACCESS_REPORT");
     assertThat(explanation.parameters()).as("report parameters").hasSize(1);
     assertThat(explanation.parameters().getFirst().children())
-        .as("TagReportData children")
-        .extracting(LlrpLearningService.Parameter::name)
-        .contains("EPC-96", "AntennaID", "PeakRSSI", "TagSeenCount", "ROSpecID");
+      .as("TagReportData children")
+      .extracting(LlrpLearningService.Parameter::name)
+      .contains("EPC-96", "AntennaID", "PeakRSSI", "TagSeenCount", "ROSpecID");
   }
 
   @Test
@@ -90,48 +92,48 @@ class LearningControllerTest {
 
     assertThat(add.parameters().getFirst().summary()).as("ROSpec summary").contains("ROSpecID = 7");
     assertThat(add.parameters().getFirst().children())
-        .as("ROSpec children")
-        .extracting(LlrpLearningService.Parameter::name)
-        .contains("ROBoundarySpec", "AISpec", "ROReportSpec");
+      .as("ROSpec children")
+      .extracting(LlrpLearningService.Parameter::name)
+      .contains("ROBoundarySpec", "AISpec", "ROReportSpec");
   }
 
   @Test
   void decodesSetReaderConfig() {
     final byte[] config = Llrp.encode(new Llrp.Message(Llrp.SET_READER_CONFIG, 2,
-        LlrpMessages.setReaderConfigBody(1, 12)));
+      LlrpMessages.setReaderConfigBody(1, 12)));
     final var configExplanation = llrp.explain(HexFormat.of().formatHex(config));
 
     assertThat(configExplanation.messageName()).as("message name").isEqualTo("SET_READER_CONFIG");
     assertThat(configExplanation.parameters())
-        .as("SET_READER_CONFIG parameters")
-        .extracting(LlrpLearningService.Parameter::name)
-        .contains("ResetToFactoryDefault", "AntennaConfiguration");
+      .as("SET_READER_CONFIG parameters")
+      .extracting(LlrpLearningService.Parameter::name)
+      .contains("ResetToFactoryDefault", "AntennaConfiguration");
     assertThat(configExplanation.parameters().get(1).children())
-        .as("AntennaConfiguration children")
-        .extracting(LlrpLearningService.Parameter::name)
-        .contains("RFTransmitter");
+      .as("AntennaConfiguration children")
+      .extracting(LlrpLearningService.Parameter::name)
+      .contains("RFTransmitter");
   }
 
   @Test
   void decodesFilteredAddRoSpec() {
     final byte[] filtered = Llrp.encode(new Llrp.Message(Llrp.ADD_ROSPEC, 3,
-        LlrpMessages.addRoSpecBody(ROSPEC_ID, "E280")));
+      LlrpMessages.addRoSpecBody(ROSPEC_ID, "E280")));
     final var filteredExplanation = llrp.explain(HexFormat.of().formatHex(filtered));
 
     assertThat(filteredExplanation.parameters().getFirst().children())
-        .as("ROSpec children")
-        .extracting(LlrpLearningService.Parameter::name)
-        .contains("AISpec");
+      .as("ROSpec children")
+      .extracting(LlrpLearningService.Parameter::name)
+      .contains("AISpec");
     final var aiSpec = filteredExplanation.parameters().getFirst().children().get(1);
     final var inventory = aiSpec.children().get(1);
     assertThat(inventory.children())
-        .as("InventoryParameterSpec children")
-        .extracting(LlrpLearningService.Parameter::name)
-        .contains("AntennaConfiguration");
+      .as("InventoryParameterSpec children")
+      .extracting(LlrpLearningService.Parameter::name)
+      .contains("AntennaConfiguration");
     assertThat(inventory.children().getFirst().children().getFirst().children().getFirst().children())
-        .as("C1G2 filter children")
-        .extracting(LlrpLearningService.Parameter::name)
-        .contains("C1G2TagInventoryMask", "C1G2TagInventoryStateUnawareFilterAction");
+      .as("C1G2 filter children")
+      .extracting(LlrpLearningService.Parameter::name)
+      .contains("C1G2TagInventoryMask", "C1G2TagInventoryStateUnawareFilterAction");
   }
 
   @Test
@@ -146,20 +148,20 @@ class LearningControllerTest {
   @Test
   void decodesVersionNegotiationMessages() {
     final byte[] setProtocol = Llrp.encode(new Llrp.Message(Llrp.NEGOTIATION_VERSION,
-        Llrp.SET_PROTOCOL_VERSION, 9, LlrpMessages.protocolVersionBody(3)));
+      Llrp.SET_PROTOCOL_VERSION, 9, LlrpMessages.protocolVersionBody(3)));
     final var setExplanation = llrp.explain(HexFormat.of().formatHex(setProtocol));
     assertThat(setExplanation.messageName()).as("set protocol message").isEqualTo("SET_PROTOCOL_VERSION");
     assertThat(setExplanation.parameters().getFirst().name()).as("protocol parameter name")
-        .isEqualTo("ProtocolVersion");
+      .isEqualTo("ProtocolVersion");
     assertThat(setExplanation.parameters().getFirst().summary()).as("protocol version value").isEqualTo("3");
 
     final byte[] versionResponse = Llrp.encode(new Llrp.Message(Llrp.NEGOTIATION_VERSION,
-        Llrp.GET_SUPPORTED_VERSION_RESPONSE, 10, LlrpMessages.getSupportedVersionResponse(1, 3)));
+      Llrp.GET_SUPPORTED_VERSION_RESPONSE, 10, LlrpMessages.getSupportedVersionResponse(1, 3)));
     final var responseExplanation = llrp.explain(HexFormat.of().formatHex(versionResponse));
     assertThat(responseExplanation.parameters())
-        .as("supported version response parameters")
-        .extracting(LlrpLearningService.Parameter::name)
-        .containsExactly("CurrentVersion", "SupportedVersion", "LLRPStatus");
+      .as("supported version response parameters")
+      .extracting(LlrpLearningService.Parameter::name)
+      .containsExactly("CurrentVersion", "SupportedVersion", "LLRPStatus");
   }
 
   @Test
@@ -169,33 +171,34 @@ class LearningControllerTest {
     assertThat(schema.protocol()).as("protocol").isEqualTo("LLRP 2.0");
     assertThat(schema.header()).as("header fields").hasSize(5);
     assertThat(schema.messages()).as("message catalog")
-        .extracting(LlrpSchemaService.MessageSpec::name)
-        .contains("GET_SUPPORTED_VERSION", "SET_PROTOCOL_VERSION", "SET_READER_CONFIG",
-            "ADD_ROSPEC", "DELETE_ROSPEC", "START_ROSPEC", "STOP_ROSPEC", "ENABLE_ROSPEC",
-            "DISABLE_ROSPEC", "DISABLE_ROSPEC_RESPONSE", "RO_ACCESS_REPORT");
+      .extracting(LlrpSchemaService.MessageSpec::name)
+      .contains("GET_SUPPORTED_VERSION", "SET_PROTOCOL_VERSION", "SET_READER_CONFIG",
+        "ADD_ROSPEC", "DELETE_ROSPEC", "START_ROSPEC", "STOP_ROSPEC", "ENABLE_ROSPEC",
+        "DISABLE_ROSPEC", "DISABLE_ROSPEC_RESPONSE", "RO_ACCESS_REPORT");
     assertThat(schema.parameters().getFirst().name()).as("ROSpec parameter name").isEqualTo("ROSpec");
     assertThat(schema.parameters().getFirst().children())
-        .as("ROSpec children")
-        .extracting(LlrpSchemaService.ParamSpec::name)
-        .containsExactly("ROBoundarySpec", "AISpec", "ROReportSpec");
+      .as("ROSpec children")
+      .extracting(LlrpSchemaService.ParamSpec::name)
+      .containsExactly("ROBoundarySpec", "AISpec", "ROReportSpec");
     assertThat(schema.roSpecStateMachine().initialState()).as("initial state").isEqualTo("DISABLED");
     assertThat(schema.roSpecStateMachine().transitions()).as("transition count").hasSize(4);
     assertThat(schema.roSpecStateMachine().legalCommands()).as("INACTIVE commands")
-        .containsEntry("INACTIVE", List.of("DISABLE_ROSPEC", "START_ROSPEC"));
+      .containsEntry("INACTIVE", List.of("DISABLE_ROSPEC", "START_ROSPEC"));
     assertThat(schema.reportTvFields()).as("report TV fields")
-        .extracting(LlrpSchemaService.TvSpec::name)
-        .contains("EPC-96", "ROSpecID", "TagSeenCount");
+      .extracting(LlrpSchemaService.TvSpec::name)
+      .contains("EPC-96", "ROSpecID", "TagSeenCount");
     assertThat(schema.lifecycle()).as("ROSpec lifecycle")
-        .containsSubsequence("ADD_ROSPEC", "ENABLE_ROSPEC", "START_ROSPEC", "STOP_ROSPEC", "DISABLE_ROSPEC");
+      .containsSubsequence("ADD_ROSPEC", "ENABLE_ROSPEC", "START_ROSPEC", "STOP_ROSPEC", "DISABLE_ROSPEC");
   }
 
   @Test
   void servesLlrpSchemaEndpoint() throws Exception {
     mvc.perform(get(ENDPOINT_LLRP + "schema"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.protocol").value("LLRP 2.0"))
-        .andExpect(jsonPath("$.parameters[0].name").value("ROSpec"))
-        .andExpect(jsonPath("$.roSpecStateMachine.transitions.length()").value(4));
+      .andExpect(status().isOk())
+      .andExpect(jsonPath("$.protocol").value("LLRP 2.0"))
+      .andExpect(jsonPath("$.parameters[0].name").value("ROSpec"))
+      .andExpect(jsonPath("$.roSpecStateMachine.transitions.length()").value(4))
+      .andExpect(header().stringValues(HttpHeaders.CACHE_CONTROL, "public, max-age=3600"));
   }
 
   @Test
@@ -204,22 +207,22 @@ class LearningControllerTest {
 
     assertThat(plan.roSpecId()).as("ROSpec id").isEqualTo(ROSPEC_ID);
     assertThat(plan.frames()).as("lifecycle message names")
-        .extracting(RoSpecLabService.Frame::messageName)
-        .containsExactly("DELETE_ROSPEC", "ADD_ROSPEC", "ENABLE_ROSPEC", "START_ROSPEC",
-            "STOP_ROSPEC", "DISABLE_ROSPEC", "DELETE_ROSPEC");
+      .extracting(RoSpecLabService.Frame::messageName)
+      .containsExactly("DELETE_ROSPEC", "ADD_ROSPEC", "ENABLE_ROSPEC", "START_ROSPEC",
+        "STOP_ROSPEC", "DISABLE_ROSPEC", "DELETE_ROSPEC");
     assertThat(plan.frames()).as("expected states")
-        .extracting(RoSpecLabService.Frame::expectedState)
-        .containsExactly("—", "DISABLED", "INACTIVE", "ACTIVE", "INACTIVE", "DISABLED", "—");
+      .extracting(RoSpecLabService.Frame::expectedState)
+      .containsExactly("—", "DISABLED", "INACTIVE", "ACTIVE", "INACTIVE", "DISABLED", "—");
     final var add = plan.frames().get(1);
     assertThat(add.hex()).as("ADD_ROSPEC frame")
-        .isEqualTo(HexFormat.of().withUpperCase().formatHex(
-            Llrp.encode(new Llrp.Message(Llrp.ADD_ROSPEC, 2, LlrpMessages.addRoSpecBody(ROSPEC_ID)))));
+      .isEqualTo(HexFormat.of().withUpperCase().formatHex(
+        Llrp.encode(new Llrp.Message(Llrp.ADD_ROSPEC, 2, LlrpMessages.addRoSpecBody(ROSPEC_ID)))));
     final var decoded = llrp.explain(add.hex());
     assertThat(decoded.parameters().getFirst().summary()).as("decoded ADD_ROSPEC").contains("ROSpecID = 7");
     assertThat(decoded.parameters().getFirst().children())
-        .as("decoded ADD_ROSPEC children")
-        .extracting(LlrpLearningService.Parameter::name)
-        .containsExactly("ROBoundarySpec", "AISpec", "ROReportSpec");
+      .as("decoded ADD_ROSPEC children")
+      .extracting(LlrpLearningService.Parameter::name)
+      .containsExactly("ROBoundarySpec", "AISpec", "ROReportSpec");
     final var disable = llrp.explain(plan.frames().get(5).hex());
     assertThat(disable.messageName()).as("decoded DISABLE_ROSPEC").isEqualTo("DISABLE_ROSPEC");
     assertThat(disable.parameters().getFirst().summary()).as("decoded DISABLE_ROSPEC id").isEqualTo("7");
@@ -230,18 +233,18 @@ class LearningControllerTest {
   void servesRoSpecPlanEndpoint() throws Exception {
     final var plan = new RoSpecLabService().plan(ROSPEC_ID);
     mvc.perform(get(ENDPOINT_ROSPEC).param("roSpecId", String.valueOf(ROSPEC_ID)))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.roSpecId").value(ROSPEC_ID))
-        .andExpect(jsonPath("$.frames.length()").value(7))
-        .andExpect(jsonPath("$.frames[1].messageName").value("ADD_ROSPEC"))
-        .andExpect(jsonPath("$.addRoSpecHex").value(plan.frames().get(1).hex()));
+      .andExpect(status().isOk())
+      .andExpect(jsonPath("$.roSpecId").value(ROSPEC_ID))
+      .andExpect(jsonPath("$.frames.length()").value(7))
+      .andExpect(jsonPath("$.frames[1].messageName").value("ADD_ROSPEC"))
+      .andExpect(jsonPath("$.addRoSpecHex").value(plan.frames().get(1).hex()));
   }
 
   @Test
   void rejectsInvalidRoSpecId() throws Exception {
     mvc.perform(get(ENDPOINT_ROSPEC).param("roSpecId", "0"))
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.error").exists());
+      .andExpect(status().isBadRequest())
+      .andExpect(jsonPath("$.error").exists());
   }
 
   @Test
@@ -266,14 +269,14 @@ class LearningControllerTest {
 
     assertThat(invalidNormalVersion.versionValid()).as("version valid flag").isFalse();
     assertThat(invalidNormalVersion.warnings()).as("version warning")
-        .anyMatch(warning -> warning.contains("Versión"));
+      .anyMatch(warning -> warning.contains("Versión"));
   }
 
   @Test
   void rejectsMalformedLlrpHex() throws Exception {
     mvc.perform(get(ENDPOINT_LLRP + "zz"))
-        .andExpect(status().isBadRequest());
+      .andExpect(status().isBadRequest());
     mvc.perform(get(ENDPOINT_LLRP + "0416"))
-        .andExpect(status().isBadRequest());
+      .andExpect(status().isBadRequest());
   }
 }

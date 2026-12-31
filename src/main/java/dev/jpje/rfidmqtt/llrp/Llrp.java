@@ -98,81 +98,6 @@ public final class Llrp {
   private Llrp() {
   }
 
-  public record Message(int version, int type, int id, byte[] body) {
-
-    public Message(final int type, final int id, final byte[] body) {
-      this(VERSION, type, id, body);
-    }
-
-    public Message {
-      body = body == null ? new byte[0] : body.clone();
-    }
-
-    @Override
-    public byte[] body() {
-      return body.clone();
-    }
-
-    @Override
-    public boolean equals(final Object other) {
-      return other instanceof Message(final int otherVersion, final int otherType,
-          final int otherId, final byte[] otherBody)
-        && version == otherVersion && type == otherType && id == otherId
-        && Arrays.equals(body, otherBody);
-    }
-
-    @Override
-    public int hashCode() {
-      return 31 * (31 * (31 * Integer.hashCode(version) + Integer.hashCode(type))
-          + Integer.hashCode(id)) + Arrays.hashCode(body);
-    }
-
-    @Override
-    public @NonNull String toString() {
-      return "Message[version=" + version + ", type=" + type + ", id=" + id
-          + ", body=" + Arrays.toString(body) + "]";
-    }
-  }
-
-  /**
-   * Tiny big-endian builder for parameter bodies.
-   */
-  public static final class Bytes {
-    private final ByteArrayOutputStream out = new ByteArrayOutputStream();
-
-    public Bytes u8(final int value) {
-      out.write(value);
-      return this;
-    }
-
-    public Bytes u16(final int value) {
-      u8(value >> 8);
-      return u8(value);
-    }
-
-    public Bytes u32(final long value) {
-      u16((int) (value >> 16));
-      return u16((int) value);
-    }
-
-    public Bytes u64(final long value) {
-      u32(value >>> 32);
-      return u32(value);
-    }
-
-    public Bytes raw(final byte[] value) {
-      out.writeBytes(value);
-      return this;
-    }
-
-    public byte[] toBytes() {
-      return out.toByteArray();
-    }
-  }
-
-  private record LlrpStatus(int code, String description) {
-  }
-
   public static boolean isSupportedVersion(final int version) {
     return version == INITIAL_VERSION || version == NEGOTIATION_VERSION || version == VERSION;
   }
@@ -180,7 +105,8 @@ public final class Llrp {
   public static boolean isValidVersionForMessage(final int version, final int type) {
     return switch (type) {
       case SET_PROTOCOL_VERSION, SET_PROTOCOL_VERSION_RESPONSE -> version == NEGOTIATION_VERSION;
-      case GET_SUPPORTED_VERSION, GET_SUPPORTED_VERSION_RESPONSE -> version == NEGOTIATION_VERSION || version == VERSION;
+      case GET_SUPPORTED_VERSION, GET_SUPPORTED_VERSION_RESPONSE ->
+        version == NEGOTIATION_VERSION || version == VERSION;
       default -> version == INITIAL_VERSION || version == VERSION;
     };
   }
@@ -314,5 +240,82 @@ public final class Llrp {
       buffer.position(buffer.position() + len - 4);
     }
     return null;
+  }
+
+  public record Message(int version, int type, int id, byte[] body) {
+
+    public Message(final int type, final int id, final byte[] body) {
+      this(VERSION, type, id, body);
+    }
+
+    public Message {
+      body = body == null ? new byte[0] : body.clone();
+    }
+
+    @Override
+    public byte[] body() {
+      return body.clone();
+    }
+
+    @Override
+    public boolean equals(final Object other) {
+      return other instanceof Message(
+        final int otherVersion, final int otherType,
+        final int otherId, final byte[] otherBody
+      )
+        && version == otherVersion && type == otherType && id == otherId
+        && Arrays.equals(body, otherBody);
+    }
+
+    @Override
+    public int hashCode() {
+      return 31 * (31 * (31 * Integer.hashCode(version) + Integer.hashCode(type))
+        + Integer.hashCode(id)) + Arrays.hashCode(body);
+    }
+
+    @Override
+    public @NonNull String toString() {
+      return "Message[version=" + version + ", type=" + type + ", id=" + id
+        + ", body=" + Arrays.toString(body) + "]";
+    }
+  }
+
+  /**
+   * Tiny big-endian builder for parameter bodies.
+   */
+  public static final class Bytes {
+    private final ByteArrayOutputStream out = new ByteArrayOutputStream();
+
+    public Bytes u8(final int value) {
+      out.write(value);
+      return this;
+    }
+
+    public Bytes u16(final int value) {
+      u8(value >> 8);
+      return u8(value);
+    }
+
+    public Bytes u32(final long value) {
+      u16((int) (value >> 16));
+      return u16((int) value);
+    }
+
+    public Bytes u64(final long value) {
+      u32(value >>> 32);
+      return u32(value);
+    }
+
+    public Bytes raw(final byte[] value) {
+      out.writeBytes(value);
+      return this;
+    }
+
+    public byte[] toBytes() {
+      return out.toByteArray();
+    }
+  }
+
+  private record LlrpStatus(int code, String description) {
   }
 }

@@ -1,4 +1,4 @@
-name: CodeQL
+name: CodeQL Security Scan
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
     branches: [develop]
     types: [opened, synchronize, reopened, ready_for_review]
   schedule:
-    - cron: '0 0 * * 0'
+    - cron: '0 6 * * 1'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -21,6 +21,7 @@ jobs:
     if: ${{ !github.event.pull_request || github.event.pull_request.draft == false }}
     permissions: { security-events: write, actions: read, contents: read }
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
@@ -31,11 +32,16 @@ jobs:
           java-version: 27
           cache: maven
 
-      - uses: github/codeql-action/init@v4.39.7
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4.39.7
         with:
           languages: java
           queries: security-and-quality
 
-      - run: mvn ${MAVEN_CLI_OPTS} clean compile -DskipTests
+      - name: Build
+        run: mvn ${MAVEN_CLI_OPTS} clean compile -DskipTests
 
-      - uses: github/codeql-action/analyze@v4.39.7
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v4.39.7
+        with:
+          category: "/language:java"

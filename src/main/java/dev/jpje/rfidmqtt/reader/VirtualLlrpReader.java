@@ -8,6 +8,7 @@ import java.io.EOFException;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.math.BigInteger;
+import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketException;
@@ -50,6 +51,7 @@ public final class VirtualLlrpReader implements AutoCloseable {
   private static final int MIN_POWER_DBM = 5;
 
   private final int port;
+  private final String bindAddress;
   private final int antennas;
   private final long reportPeriodMs;
   private final Map<String, Scenario> scenarios;
@@ -61,25 +63,32 @@ public final class VirtualLlrpReader implements AutoCloseable {
   private final AtomicInteger sessionVersion = new AtomicInteger(INITIAL_VERSION);
   private final AtomicBoolean versionNegotiated = new AtomicBoolean();
   private final ScheduledExecutorService timer = Executors.newScheduledThreadPool(1);
-  private Random random = new Random();
-  private Scenario scenario;
-  private int tick;
-  private int nextEvent;
   // Select filter (what the reader is told to look for) and memory reads (what it reports)
   private final AtomicReference<String> epcPrefix = new AtomicReference<>("");
   private final AtomicBoolean readTid = new AtomicBoolean();
   private final AtomicBoolean readUser = new AtomicBoolean();
-  private ServerSocket server;
   private final AtomicReference<OutputStream> client = new AtomicReference<>();
-  private final AtomicReference<IntConsumer> onChange = new AtomicReference<>(_ -> { });
+  private final AtomicReference<IntConsumer> onChange = new AtomicReference<>(_ -> {
+  });
+  private Random random = new Random();
+  private Scenario scenario;
+  private int tick;
+  private int nextEvent;
+  private ServerSocket server;
 
   public VirtualLlrpReader(final int port, final int antennas, final long reportPeriodMs, final int initialTags) {
-    this(port, antennas, reportPeriodMs, initialTags, Map.of(), null);
+    this(port, antennas, reportPeriodMs, initialTags, Map.of(), null, "127.0.0.1");
   }
 
   public VirtualLlrpReader(final int port, final int antennas, final long reportPeriodMs, final int initialTags,
-      final Map<String, Scenario> scenarios, final String scenarioName) {
+                           final Map<String, Scenario> scenarios, final String scenarioName) {
+    this(port, antennas, reportPeriodMs, initialTags, scenarios, scenarioName, "127.0.0.1");
+  }
+
+  public VirtualLlrpReader(final int port, final int antennas, final long reportPeriodMs, final int initialTags,
+                           final Map<String, Scenario> scenarios, final String scenarioName, final String bindAddress) {
     this.port = port;
+    this.bindAddress = bindAddress;
     this.antennas = antennas;
     this.reportPeriodMs = reportPeriodMs;
     this.scenarios = scenarios == null ? Map.of() : scenarios;
@@ -92,22 +101,39 @@ public final class VirtualLlrpReader implements AutoCloseable {
     }
   }
 
+  private static String resolveEpc(final String spec) {
+    final String rawSpec = spec.trim();
+    if (rawSpec.startsWith("urn:epc:tag:sgtin-96:")) {
+      return Sgtin96.parse(rawSpec.substring("urn:epc:tag:sgtin-96:".length())).toHex();
+    }
+    if (rawSpec.startsWith("sgtin:")) {
+      return Sgtin96.parse(rawSpec.substring("sgtin:".length())).toHex();
+    }
+    if (rawSpec.startsWith("epc:")) {
+      return rawSpec.substring(4).toUpperCase();
+    }
+    return rawSpec.toUpperCase();
+  }
+
   public void start() throws IOException {
-    server = new ServerSocket(port);
+    final InetAddress addr = InetAddress.getByName(bindAddress);
+    server = new ServerSocket(port, 50, addr);
     Thread.ofVirtual().name("llrp-reader-accept").start(this::acceptLoop);
     timer.scheduleAtFixedRate(this::sendReport, reportPeriodMs, reportPeriodMs, TimeUnit.MILLISECONDS);
     timer.scheduleAtFixedRate(() -> send(KEEPALIVE, new byte[0]), KEEPALIVE_PERIOD_MS, KEEPALIVE_PERIOD_MS,
-        TimeUnit.MILLISECONDS);
+      TimeUnit.MILLISECONDS);
     LOG.info("Virtual LLRP reader listening on port {}", getPort());
   }
+
+  // ---- simulated RF field (the physical world) ----
 
   public int getPort() {
     return server.getLocalPort();
   }
 
-  // ---- simulated RF field (the physical world) ----
-
-  /** Loads a named scenario: resets the field, the seed and the tick counter. */
+  /**
+   * Loads a named scenario: resets the field, the seed and the tick counter.
+   */
   public synchronized void applyScenario(final String name) {
     final Scenario scenarioDefinition = scenarios.get(name);
     if (scenarioDefinition == null) {
@@ -122,15 +148,19 @@ public final class VirtualLlrpReader implements AutoCloseable {
     addTags(scenarioDefinition.tags());
     changed();
     LOG.info("Scenario '{}' loaded: {} tags, {} events", name, field.size(),
-        scenarioDefinition.timeline().size());
+      scenarioDefinition.timeline().size());
   }
 
-  /** Called whenever the field changes, so the retained topic can tell the truth. */
+  /**
+   * Called whenever the field changes, so the retained topic can tell the truth.
+   */
   public void onChange(final IntConsumer listener) {
     onChange.set(listener);
   }
 
-  /** Puts n new garments (SGTIN-96, fictitious company prefix 8400000) in front of the antennas. */
+  /**
+   * Puts n new garments (SGTIN-96, fictitious company prefix 8400000) in front of the antennas.
+   */
   public synchronized void addRandomTags(final int count) {
     for (int index = 0; index < count; index++) {
       final long item = random.nextLong(1, 99_999);
@@ -140,7 +170,9 @@ public final class VirtualLlrpReader implements AutoCloseable {
     changed();
   }
 
-  /** Adds explicit tags: {@code sgtin:filter.prefix.item.serial}, {@code epc:HEX} or bare HEX. */
+  /**
+   * Adds explicit tags: {@code sgtin:filter.prefix.item.serial}, {@code epc:HEX} or bare HEX.
+   */
   public void addTags(final List<String> specs) {
     for (final String spec : specs) {
       final String epc = resolveEpc(spec);
@@ -170,13 +202,15 @@ public final class VirtualLlrpReader implements AutoCloseable {
     changed();
   }
 
+  // ---- reader configuration (a real reader gets this through SET_READER_CONFIG) ----
+
   public int fieldSize() {
     return field.size();
   }
 
-  // ---- reader configuration (a real reader gets this through SET_READER_CONFIG) ----
-
-  /** dBm per antenna; 0 means every antenna. Lower power = fewer reads and worse RSSI. */
+  /**
+   * dBm per antenna; 0 means every antenna. Lower power = fewer reads and worse RSSI.
+   */
   public synchronized void setPower(final int antenna, final int dbm) {
     final int power = Math.clamp(dbm, 0, 33);
     if (antenna <= 0) {
@@ -193,12 +227,16 @@ public final class VirtualLlrpReader implements AutoCloseable {
     return powerDbm[Math.clamp(antennas, 1, antenna)];
   }
 
-  /** Select filter: only EPCs with this prefix are put into reports. */
+  /**
+   * Select filter: only EPCs with this prefix are put into reports.
+   */
   public void filter(final String prefix) {
     this.epcPrefix.set(prefix == null ? "" : prefix.toUpperCase());
   }
 
-  /** Turns memory reads on: TID and USER then travel with every read. */
+  /**
+   * Turns memory reads on: TID and USER then travel with every read.
+   */
   public void memory(final boolean tid, final boolean user) {
     this.readTid.set(tid);
     this.readUser.set(user);
@@ -210,7 +248,7 @@ public final class VirtualLlrpReader implements AutoCloseable {
       antennasList.add(Map.of("id", antenna, "powerDbm", powerDbm[antenna]));
     }
     return Map.of("antennas", antennasList, "filter", epcPrefix.get(),
-        "readTid", readTid.get(), "readUser", readUser.get());
+      "readTid", readTid.get(), "readUser", readUser.get());
   }
 
   @Override
@@ -221,19 +259,27 @@ public final class VirtualLlrpReader implements AutoCloseable {
     }
   }
 
-  /** EPCs currently in the field, for tests and teaching checks. */
+  /**
+   * EPCs currently in the field, for tests and teaching checks.
+   */
   java.util.Set<String> fieldEpcs() {
     return java.util.Set.copyOf(field.keySet());
   }
 
-  /** One inventory round over the whole field. Deterministic for a given seed and tick sequence. */
+  /**
+   * One inventory round over the whole field. Deterministic for a given seed and tick sequence.
+   */
   synchronized List<TagRead> readRound() {
     tick++;
     applyDueEvents();
     final long now = System.currentTimeMillis() * 1000;
-    final List<TagRead> reads = new ArrayList<>();
+    // avoid per-iteration startsWith check when no filter is active
+    final String prefix = epcPrefix.get();
+    final boolean filtered = !prefix.isEmpty();
+    // Pre-size avoids internal array resizing during hot inventory loop
+    final List<TagRead> reads = new ArrayList<>(filtered ? 0 : field.size());
     for (final VirtualTag tag : field.values()) {
-      if (!epcPrefix.get().isEmpty() && !tag.epc().startsWith(epcPrefix.get())) {
+      if (filtered && !tag.epc().startsWith(prefix)) {
         continue; // Select: the reader ignores tags that do not match the filter
       }
       final TagRead read = sample(tag, now);
@@ -247,20 +293,6 @@ public final class VirtualLlrpReader implements AutoCloseable {
 
   private void changed() {
     onChange.get().accept(field.size());
-  }
-
-  private static String resolveEpc(final String spec) {
-    final String rawSpec = spec.trim();
-    if (rawSpec.startsWith("urn:epc:tag:sgtin-96:")) {
-      return Sgtin96.parse(rawSpec.substring("urn:epc:tag:sgtin-96:".length())).toHex();
-    }
-    if (rawSpec.startsWith("sgtin:")) {
-      return Sgtin96.parse(rawSpec.substring("sgtin:".length())).toHex();
-    }
-    if (rawSpec.startsWith("epc:")) {
-      return rawSpec.substring(4).toUpperCase();
-    }
-    return rawSpec.toUpperCase();
   }
 
   private synchronized VirtualTag tagFor(final String epc) {
@@ -300,14 +332,16 @@ public final class VirtualLlrpReader implements AutoCloseable {
     }
   }
 
-  /** Returns false when the client asks to close the connection. */
+  /**
+   * Returns false when the client asks to close the connection.
+   */
   private boolean handle(final Llrp.Message message) {
     if (handleVersionMessage(message)) {
       return true;
     }
     if (message.version() != sessionVersion.get()) {
       replyVersion(message, ERROR_MESSAGE, M_UNSUPPORTED_VERSION,
-          "Unsupported LLRP version " + message.version(), message.version());
+        String.format("Unsupported LLRP version %d", message.version()), message.version());
       return true;
     }
     switch (message.type()) {
@@ -323,7 +357,8 @@ public final class VirtualLlrpReader implements AutoCloseable {
         reply(message, CLOSE_CONNECTION_RESPONSE, M_SUCCESS, "");
         return false;
       }
-      default -> reply(message, ERROR_MESSAGE, M_UNSUPPORTED_MESSAGE, "Unsupported message type " + message.type());
+      default -> reply(message, ERROR_MESSAGE, M_UNSUPPORTED_MESSAGE,
+        String.format("Unsupported message type %d", message.type()));
     }
     return true;
   }
@@ -336,7 +371,7 @@ public final class VirtualLlrpReader implements AutoCloseable {
         filter(info.epcPrefix());
       }
       reply(message, ADD_ROSPEC_RESPONSE, added ? M_SUCCESS : M_FIELD_ERROR,
-          added ? "" : "ROSpecID exists");
+        added ? "" : "ROSpecID exists");
     } catch (final IllegalArgumentException exception) {
       reply(message, ADD_ROSPEC_RESPONSE, M_FIELD_ERROR, exception.getMessage());
     }
@@ -395,17 +430,17 @@ public final class VirtualLlrpReader implements AutoCloseable {
     final int replyVersion = versionNegotiated.get() ? sessionVersion.get() : NEGOTIATION_VERSION;
     if (message.version() != replyVersion) {
       replyVersion(message, ERROR_MESSAGE, M_UNSUPPORTED_VERSION,
-          "Unsupported LLRP version " + message.version(), message.version());
+        String.format("Unsupported LLRP version %d", message.version()), message.version());
       return;
     }
     sendWithVersion(GET_SUPPORTED_VERSION_RESPONSE, message.id(),
-        LlrpMessages.getSupportedVersionResponse(sessionVersion.get(), VERSION), replyVersion);
+      LlrpMessages.getSupportedVersionResponse(sessionVersion.get(), VERSION), replyVersion);
   }
 
   private void handleSetProtocolVersion(final Llrp.Message message) {
     if (message.version() != NEGOTIATION_VERSION) {
       replyVersion(message, ERROR_MESSAGE, M_UNSUPPORTED_VERSION,
-          "SET_PROTOCOL_VERSION must use version " + NEGOTIATION_VERSION, message.version());
+        "SET_PROTOCOL_VERSION must use version " + NEGOTIATION_VERSION, message.version());
       return;
     }
     if (versionNegotiated.get()) {
@@ -417,12 +452,12 @@ public final class VirtualLlrpReader implements AutoCloseable {
       requested = LlrpMessages.protocolVersion(message.body());
     } catch (final IllegalArgumentException exception) {
       replyVersion(message, SET_PROTOCOL_VERSION_RESPONSE, M_FIELD_ERROR, exception.getMessage(),
-          NEGOTIATION_VERSION);
+        NEGOTIATION_VERSION);
       return;
     }
     if (requested != VERSION) {
       replyVersion(message, SET_PROTOCOL_VERSION_RESPONSE, M_UNSUPPORTED_VERSION, "",
-          NEGOTIATION_VERSION);
+        NEGOTIATION_VERSION);
       return;
     }
     sessionVersion.set(requested);
@@ -445,9 +480,9 @@ public final class VirtualLlrpReader implements AutoCloseable {
       LOG.info("ROSpec {}: {} -> {}", id, current, next.get());
     }
     reply(message, responseType, next.isPresent() ? M_SUCCESS : M_FIELD_ERROR,
-        next.isPresent() ? ""
-            : "Illegal " + RoSpecStateMachine.commandName(message.type()) + " on ROSpec " + id
-                + " in state " + current);
+      next.isPresent() ? ""
+        : String.format("Illegal %s on ROSpec %d in state %s",
+        RoSpecStateMachine.commandName(message.type()), id, current));
   }
 
   private void reply(final Llrp.Message request, final int type, final int status, final String text) {
@@ -469,10 +504,12 @@ public final class VirtualLlrpReader implements AutoCloseable {
     }
     final int rssi = (int) Math.clamp(random.nextInt(-75, -35) + (power - DEFAULT_POWER_DBM) * 1.5, -90, -30);
     return new TagRead(tag.epc(), antenna, rssi, now, random.nextInt(1, 6),
-        readTid.get() ? tag.tid() : null, readUser.get() ? tag.user() : null);
+      readTid.get() ? tag.tid() : null, readUser.get() ? tag.user() : null);
   }
 
-  /** Scenario events fire on a tick index, not on wall time, so a slow JVM does not change the result. */
+  /**
+   * Scenario events fire on a tick index, not on wall time, so a slow JVM does not change the result.
+   */
   private void applyDueEvents() {
     if (scenario == null) {
       return;

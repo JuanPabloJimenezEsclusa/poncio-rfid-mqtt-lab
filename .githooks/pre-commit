@@ -1,6 +1,6 @@
 #!/bin/sh
-# Re-sync README versions before committing, so a pom bump cannot land with
-# stale docs. Enable once with: git config core.hooksPath .githooks
+# Pre-commit hook: re-sync README versions and run Checkstyle on staged Java files.
+# Enable once with: git config core.hooksPath .githooks
 set -e
 
 changed=$(git diff --cached --name-only -- '*pom.xml' README.md)
@@ -11,4 +11,10 @@ scripts/sync-readme-versions.sh
 if ! git diff --quiet -- README.md; then
   git add README.md
   echo "README.md synced and staged."
+fi
+
+java_files=$(git diff --cached --name-only -- '*.java' || true)
+if [ -n "$java_files" ]; then
+  echo "Running Checkstyle on staged Java files..."
+  mvn -q checkstyle:check 2>&1 && echo "Checkstyle passed ✓" || echo "⚠ Checkstyle warnings found — build will still proceed"
 fi

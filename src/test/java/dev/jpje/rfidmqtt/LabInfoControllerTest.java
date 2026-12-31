@@ -19,34 +19,34 @@ class LabInfoControllerTest {
   private static final String CLOUD_LEARNING_URL = "/estudio";
   private static final String CLOUD_REPOSITORY_URL = "https://example.test/repo";
   private static final LabProperties.Mqtt MQTT =
-      new LabProperties.Mqtt(BROKER_URL, TOPIC_ROOT, null, null, null);
+    new LabProperties.Mqtt(BROKER_URL, TOPIC_ROOT, null, null, null, null, null);
 
   @Test
   void exposesDefaultsWhenUiPropertiesAreMissing() {
     final var controller = new LabInfoController(
-        new LabProperties(MQTT, List.of(), Map.of()), new LabUiProperties(null, null, null));
+      new LabProperties(MQTT, List.of(), Map.of()), new LabUiProperties(null, null, null));
     final Map<String, Object> config = controller.config();
 
     assertThat(config).as("default UI config")
-        .containsEntry("topicRoot", TOPIC_ROOT)
-        .containsEntry("wsUrl", "")
-        .containsEntry("learningUrl", DEFAULT_LEARNING_URL);
+      .containsEntry("topicRoot", TOPIC_ROOT)
+      .containsEntry("wsUrl", "")
+      .containsEntry("learningUrl", DEFAULT_LEARNING_URL);
     assertThat((String) config.get("repositoryUrl")).as("default repository URL")
-        .contains(REPOSITORY_NAME);
+      .contains(REPOSITORY_NAME);
   }
 
   @Test
   void exposesCloudOverridesAndFallsBackForBlankRoot() {
     final var props = new LabProperties(
-        new LabProperties.Mqtt(CLOUD_BROKER_URL, "  ", null, null, null),
-        List.of(), Map.of());
+      new LabProperties.Mqtt(CLOUD_BROKER_URL, "  ", null, null, null, null, null),
+      List.of(), Map.of());
     final var ui = new LabUiProperties(CLOUD_WS_URL, CLOUD_LEARNING_URL, CLOUD_REPOSITORY_URL);
     final Map<String, Object> config = new LabInfoController(props, ui).config();
 
     assertThat(config).as("cloud UI overrides")
-        .containsEntry("topicRoot", DEFAULT_TOPIC_ROOT)
-        .containsEntry("wsUrl", CLOUD_WS_URL)
-        .containsEntry("learningUrl", CLOUD_LEARNING_URL)
-        .containsEntry("repositoryUrl", CLOUD_REPOSITORY_URL);
+      .containsEntry("topicRoot", DEFAULT_TOPIC_ROOT)
+      .containsEntry("wsUrl", CLOUD_WS_URL)
+      .containsEntry("learningUrl", CLOUD_LEARNING_URL)
+      .containsEntry("repositoryUrl", CLOUD_REPOSITORY_URL);
   }
 }

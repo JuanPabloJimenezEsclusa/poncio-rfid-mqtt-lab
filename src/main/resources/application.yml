@@ -2,6 +2,15 @@ server:
   # Render/Railway/Fly inyectan PORT; en local se mantiene 8080.
   port: ${PORT:8080}
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      show-details: always
+
 lab:
   mqtt:
     url: ${LAB_MQTT_URL:tcp://localhost:1883}
@@ -16,10 +25,12 @@ lab:
     repository-url: ${LAB_UI_REPOSITORY_URL:https://github.com/JuanPabloJimenezEsclusa/poncio-rfid-mqtt-lab}
 
   # Un lector = lector virtual (o real) + cliente LLRP + gateway MQTT. Cada uno con su puerto y topics.
+  # bind-address se fija a 127.0.0.1 por defecto para que el reader virtual no quede expuesto al internet público.
   readers:
     - id: reader-01
       host: localhost
-      port: 5084        # puerto IANA de LLRP
+      port: 5084
+      bind-address: 127.0.0.1
       virtual: true
       antennas: 4
       report-period-ms: 500

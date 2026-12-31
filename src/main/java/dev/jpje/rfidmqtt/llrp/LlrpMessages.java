@@ -8,67 +8,19 @@ import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 import org.jspecify.annotations.NonNull;
 
-/** Builders and parsers for the LLRP messages used by the lab. */
+/**
+ * Builders and parsers for the LLRP messages used by the lab.
+ */
 public final class LlrpMessages {
 
   private static final HexFormat HEX = HexFormat.of().withUpperCase();
+  private static final Pattern HEX_PATTERN = Pattern.compile("[0-9A-F]+");
 
   private LlrpMessages() {
-  }
-
-  public record AntennaConfig(int antennaId, Integer powerDbm) {
-  }
-
-  public record ReaderConfig(boolean resetToFactoryDefaults, List<AntennaConfig> antennas) {
-    public ReaderConfig {
-      antennas = antennas == null ? List.of() : List.copyOf(antennas);
-    }
-  }
-
-  /** Validated summary of the ROSpec carried by an ADD_ROSPEC body. */
-  public record RoSpecInfo(long roSpecId, int priority, int currentState,
-                           int startTriggerType, int stopTriggerType,
-                           List<Integer> antennaIds, int inventoryParameterSpecId, int protocolId,
-                           int reportTrigger, int reportN, int selector, String epcPrefix) {
-
-    public RoSpecInfo {
-      antennaIds = antennaIds == null ? List.of() : List.copyOf(antennaIds);
-    }
-  }
-
-  /** Version fields carried by GET_SUPPORTED_VERSION_RESPONSE. */
-  public record VersionInfo(int currentVersion, int supportedVersion) {
-  }
-
-  private record BoundaryInfo(int startTriggerType, int stopTriggerType) {
-  }
-
-  private record AiSpecInfo(List<Integer> antennaIds, int inventoryParameterSpecId, int protocolId,
-                           String epcPrefix) {
-  }
-
-  private record ReportInfo(int reportTrigger, int reportN, int selector) {
-  }
-
-  private record Tlv(int type, byte[] value) {
-    @Override
-    public boolean equals(final Object other) {
-      return other instanceof Tlv(final int otherType, final byte[] otherValue)
-          && type == otherType && Arrays.equals(value, otherValue);
-    }
-
-    @Override
-    public int hashCode() {
-      return 31 * Integer.hashCode(type) + Arrays.hashCode(value);
-    }
-
-    @Override
-    public @NonNull String toString() {
-      return "Tlv[type=" + type + ", value=" + Arrays.toString(value) + "]";
-    }
   }
 
   /**
@@ -99,13 +51,15 @@ public final class LlrpMessages {
     return tlv(P_ROSPEC, new Bytes().u32(roSpecId).u8(0).u8(0).toBytes(), boundary, aiSpec, report);
   }
 
-  /** Normalizes an EPC filter prefix; empty means no filter. */
+  /**
+   * Normalizes an EPC filter prefix; empty means no filter.
+   */
   public static String normalizeEpcPrefix(final String prefix) {
     if (prefix == null || prefix.isBlank()) {
       return "";
     }
     final String normalized = prefix.trim().toUpperCase(Locale.ROOT);
-    if (!normalized.matches("[0-9A-F]+")) {
+    if (!HEX_PATTERN.matcher(normalized).matches()) {
       throw new IllegalArgumentException("epcPrefix debe ser hexadecimal");
     }
     if (normalized.length() > 16_380) {
@@ -114,19 +68,23 @@ public final class LlrpMessages {
     return normalized;
   }
 
-  /** SET_READER_CONFIG body: ResetToFactoryDefault=false + AntennaConfiguration with RFTransmitter power. */
+  /**
+   * SET_READER_CONFIG body: ResetToFactoryDefault=false + AntennaConfiguration with RFTransmitter power.
+   */
   public static byte[] setReaderConfigBody(final int antennaId, final int powerDbm) {
     if (antennaId < 0 || antennaId > 0xFFFF) {
       throw new IllegalArgumentException("AntennaID debe estar entre 0 y 65535");
     }
     final int powerIndex = Math.clamp(powerDbm, 0, 33); // lab simplified TransmitPowerTable: index = dBm
     final byte[] transmitter = tlv(P_RF_TRANSMITTER,
-        new Bytes().u16(0).u16(0).u16(powerIndex).toBytes());
+      new Bytes().u16(0).u16(0).u16(powerIndex).toBytes());
     final byte[] antenna = tlv(P_ANTENNA_CONFIGURATION, new Bytes().u16(antennaId).raw(transmitter).toBytes());
     return new Bytes().u8(0).raw(antenna).toBytes(); // ResetToFactoryDefault bit = 0
   }
 
-  /** Parses SET_READER_CONFIG and extracts every AntennaConfiguration power. */
+  /**
+   * Parses SET_READER_CONFIG and extracts every AntennaConfiguration power.
+   */
   public static ReaderConfig parseSetReaderConfig(final byte[] body) {
     if (body.length < 1) {
       throw new IllegalArgumentException("SET_READER_CONFIG sin ResetToFactoryDefault");
@@ -143,7 +101,9 @@ public final class LlrpMessages {
     return new ReaderConfig(reset, antennas);
   }
 
-  /** Extracts the ROSpecID from an ADD_ROSPEC body (ROSpec TLV header = 4 bytes). */
+  /**
+   * Extracts the ROSpecID from an ADD_ROSPEC body (ROSpec TLV header = 4 bytes).
+   */
   public static long roSpecIdFromAdd(final byte[] body) {
     if (body.length < 4) {
       throw new IllegalArgumentException("ADD_ROSPEC without ROSpec parameter");
@@ -193,17 +153,19 @@ public final class LlrpMessages {
       throw new IllegalArgumentException("ROSpec needs ROBoundarySpec, AISpec and ROReportSpec");
     }
     return new RoSpecInfo(id, priority, state, boundary.startTriggerType(), boundary.stopTriggerType(),
-        aiSpec.antennaIds(), aiSpec.inventoryParameterSpecId(), aiSpec.protocolId(),
-        report.reportTrigger(), report.reportN(), report.selector(), aiSpec.epcPrefix());
+      aiSpec.antennaIds(), aiSpec.inventoryParameterSpecId(), aiSpec.protocolId(),
+      report.reportTrigger(), report.reportN(), report.selector(), aiSpec.epcPrefix());
   }
 
-  /** GET_SUPPORTED_VERSION_RESPONSE: CurrentVersion u8 + SupportedVersion u8 + LLRPStatus TLV. */
+  /**
+   * GET_SUPPORTED_VERSION_RESPONSE: CurrentVersion u8 + SupportedVersion u8 + LLRPStatus TLV.
+   */
   public static byte[] getSupportedVersionResponse(final int currentVersion, final int supportedVersion) {
     return new Bytes()
-        .u8(currentVersion)
-        .u8(supportedVersion)
-        .raw(llrpStatus(M_SUCCESS, ""))
-        .toBytes();
+      .u8(currentVersion)
+      .u8(supportedVersion)
+      .raw(llrpStatus(M_SUCCESS, ""))
+      .toBytes();
   }
 
   public static VersionInfo parseGetSupportedVersionResponse(final byte[] body) {
@@ -213,7 +175,9 @@ public final class LlrpMessages {
     return new VersionInfo(body[0] & 0xFF, body[1] & 0xFF);
   }
 
-  /** SET_PROTOCOL_VERSION body: the desired protocol version as one byte. */
+  /**
+   * SET_PROTOCOL_VERSION body: the desired protocol version as one byte.
+   */
   public static byte[] protocolVersionBody(final int version) {
     if (version < 0 || version > 0xFF) {
       throw new IllegalArgumentException("ProtocolVersion must fit in one byte");
@@ -231,11 +195,13 @@ public final class LlrpMessages {
   public static byte[] readerEventConnectionSuccess() {
     final long micros = System.currentTimeMillis() * 1000;
     return tlv(P_READER_EVENT_NOTIFICATION_DATA,
-        tlv(P_UTC_TIMESTAMP, new Bytes().u64(micros).toBytes()),
-        tlv(P_CONNECTION_ATTEMPT_EVENT, new Bytes().u16(0).toBytes())); // 0 = Success
+      tlv(P_UTC_TIMESTAMP, new Bytes().u64(micros).toBytes()),
+      tlv(P_CONNECTION_ATTEMPT_EVENT, new Bytes().u16(0).toBytes())); // 0 = Success
   }
 
-  /** True if a READER_EVENT_NOTIFICATION body has ConnectionAttemptEvent = Success. */
+  /**
+   * True if a READER_EVENT_NOTIFICATION body has ConnectionAttemptEvent = Success.
+   */
   public static boolean isConnectionSuccess(final byte[] body) {
     final ByteBuffer buffer = ByteBuffer.wrap(body);
     buffer.position(4); // inside ReaderEventNotificationData
@@ -251,20 +217,35 @@ public final class LlrpMessages {
   }
 
   public static byte[] roAccessReport(final long roSpecId, final List<TagRead> reads) {
+    if (reads == null) {
+      throw new IllegalArgumentException("read list cannot be null");
+    }
+    if (reads.isEmpty()) {
+      return new byte[0];
+    }
     final var body = new Bytes();
     for (final TagRead read : reads) {
+      final String epcHex = read.epcHex();
+      if (epcHex == null || epcHex.isBlank()) {
+        throw new IllegalArgumentException("TagRead EPC hex cannot be null or empty");
+      }
+      if (!epcHex.matches("[0-9A-Fa-f]+")) {
+        throw new IllegalArgumentException("EPC hex must contain only hex characters");
+      }
       body.raw(tlv(P_TAG_REPORT_DATA,
-          tv(TV_EPC_96, HEX.parseHex(read.epcHex())),
-          tv(TV_ROSPEC_ID, new Bytes().u32(roSpecId).toBytes()),
-          tv(TV_ANTENNA_ID, new Bytes().u16(read.antennaId()).toBytes()),
-          tv(TV_PEAK_RSSI, new Bytes().u8(read.peakRssi()).toBytes()),
-          tv(TV_FIRST_SEEN_UTC, new Bytes().u64(read.firstSeenUtcMicros()).toBytes()),
-          tv(TV_TAG_SEEN_COUNT, new Bytes().u16(read.seenCount()).toBytes())));
+        tv(TV_EPC_96, HEX.parseHex(epcHex)),
+        tv(TV_ROSPEC_ID, new Bytes().u32(roSpecId).toBytes()),
+        tv(TV_ANTENNA_ID, new Bytes().u16(read.antennaId()).toBytes()),
+        tv(TV_PEAK_RSSI, new Bytes().u8(read.peakRssi()).toBytes()),
+        tv(TV_FIRST_SEEN_UTC, new Bytes().u64(read.firstSeenUtcMicros()).toBytes()),
+        tv(TV_TAG_SEEN_COUNT, new Bytes().u16(read.seenCount()).toBytes())));
     }
     return body.toBytes();
   }
 
-  /** Parses every TagReportData in an RO_ACCESS_REPORT. Accepts EPC-96 (TV) and EPCData (TLV). */
+  /**
+   * Parses every TagReportData in an RO_ACCESS_REPORT. Accepts EPC-96 (TV) and EPCData (TLV).
+   */
   public static List<TagRead> parseRoAccessReport(final byte[] body) {
     final List<TagRead> out = new ArrayList<>();
     final ByteBuffer buffer = ByteBuffer.wrap(body);
@@ -285,7 +266,7 @@ public final class LlrpMessages {
       return tlv(P_INVENTORY_PARAMETER_SPEC, new Bytes().u16(1).u8(1).toBytes()); // 1 = EPC C1G2
     }
     final byte[] maskValue = new Bytes().u8(0x40).u16(0).u16(prefix.length() * 4)
-        .raw(HEX.parseHex(prefix.length() % 2 == 0 ? prefix : prefix + "0")).toBytes(); // MB=1 EPC, Pointer=0
+      .raw(HEX.parseHex(prefix.length() % 2 == 0 ? prefix : prefix + "0")).toBytes(); // MB=1 EPC, Pointer=0
     final byte[] mask = tlv(P_C1G2_TAG_INVENTORY_MASK, maskValue);
     final byte[] action = tlv(P_C1G2_TAG_INVENTORY_STATE_UNAWARE_FILTER_ACTION, new Bytes().u8(0).toBytes());
     final byte[] filter = tlv(P_C1G2_FILTER, new Bytes().u8(0).toBytes(), mask, action); // T=0 unspecified
@@ -527,5 +508,61 @@ public final class LlrpMessages {
       throw new IllegalArgumentException("TagReportData without EPC");
     }
     return new TagRead(epc, antenna, rssi, firstSeen, count);
+  }
+
+  public record AntennaConfig(int antennaId, Integer powerDbm) {
+  }
+
+  public record ReaderConfig(boolean resetToFactoryDefaults, List<AntennaConfig> antennas) {
+    public ReaderConfig {
+      antennas = antennas == null ? List.of() : List.copyOf(antennas);
+    }
+  }
+
+  /**
+   * Validated summary of the ROSpec carried by an ADD_ROSPEC body.
+   */
+  public record RoSpecInfo(long roSpecId, int priority, int currentState,
+                           int startTriggerType, int stopTriggerType,
+                           List<Integer> antennaIds, int inventoryParameterSpecId, int protocolId,
+                           int reportTrigger, int reportN, int selector, String epcPrefix) {
+
+    public RoSpecInfo {
+      antennaIds = antennaIds == null ? List.of() : List.copyOf(antennaIds);
+    }
+  }
+
+  /**
+   * Version fields carried by GET_SUPPORTED_VERSION_RESPONSE.
+   */
+  public record VersionInfo(int currentVersion, int supportedVersion) {
+  }
+
+  private record BoundaryInfo(int startTriggerType, int stopTriggerType) {
+  }
+
+  private record AiSpecInfo(List<Integer> antennaIds, int inventoryParameterSpecId, int protocolId,
+                            String epcPrefix) {
+  }
+
+  private record ReportInfo(int reportTrigger, int reportN, int selector) {
+  }
+
+  private record Tlv(int type, byte[] value) {
+    @Override
+    public boolean equals(final Object other) {
+      return other instanceof Tlv(final int otherType, final byte[] otherValue)
+        && type == otherType && Arrays.equals(value, otherValue);
+    }
+
+    @Override
+    public int hashCode() {
+      return 31 * Integer.hashCode(type) + Arrays.hashCode(value);
+    }
+
+    @Override
+    public @NonNull String toString() {
+      return "Tlv[type=" + type + ", value=" + Arrays.toString(value) + "]";
+    }
   }
 }

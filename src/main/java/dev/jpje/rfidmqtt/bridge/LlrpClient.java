@@ -65,15 +65,30 @@ public class LlrpClient {
     this.listener = listener;
   }
 
-  public interface Listener {
-    void onReads(final List<TagRead> reads);
-    void onState(final String state, final String detail);
+  private static int responseStatus(final Llrp.Message message, final int statusOffset) throws IOException {
+    try {
+      return statusCode(message.body(), statusOffset);
+    } catch (final IllegalArgumentException exception) {
+      throw new IOException("Malformed LLRP response type " + message.type(), exception);
+    }
   }
 
-  private record PowerSetting(int antenna, int dbm) {
+  private static boolean awaitReconnect() {
+    LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(LlrpClient.RECONNECT_DELAY_MS));
+    return !Thread.currentThread().isInterrupted();
   }
 
-  /** Connects in the background and reconnects after a failure. */
+  private static String normalizeFilter(final String prefix) throws IOException {
+    try {
+      return LlrpMessages.normalizeEpcPrefix(prefix);
+    } catch (final IllegalArgumentException exception) {
+      throw new IOException(exception.getMessage());
+    }
+  }
+
+  /**
+   * Connects in the background and reconnects after a failure.
+   */
   public void start() {
     running.set(true);
     Thread.ofVirtual().name("llrp-client").start(() -> {
@@ -105,7 +120,9 @@ public class LlrpClient {
     listener.onState("INVENTORY_STOPPED", ROSPEC_PREFIX + ROSPEC_ID + " inactive");
   }
 
-  /** INACTIVE -> DISABLED: a disabled ROSpec rejects START until it is enabled again. */
+  /**
+   * INACTIVE -> DISABLED: a disabled ROSpec rejects START until it is enabled again.
+   */
   public void disableRoSpec() throws IOException {
     request(DISABLE_ROSPEC, roSpecIdBody(ROSPEC_ID));
     roSpecDisabled.set(true);
@@ -113,14 +130,18 @@ public class LlrpClient {
     listener.onState("ROSPEC_DISABLED", ROSPEC_PREFIX + ROSPEC_ID + " disabled");
   }
 
-  /** DISABLED -> INACTIVE: brings a ROSpec back to a startable state. */
+  /**
+   * DISABLED -> INACTIVE: brings a ROSpec back to a startable state.
+   */
   public void enableRoSpec() throws IOException {
     request(ENABLE_ROSPEC, roSpecIdBody(ROSPEC_ID));
     roSpecDisabled.set(false);
     listener.onState(STATE_CONNECTED, ROSPEC_PREFIX + ROSPEC_ID + ENABLED_SUFFIX);
   }
 
-  /** Sends SET_READER_CONFIG with AntennaConfiguration/RFTransmitter for one antenna (0 = all). */
+  /**
+   * Sends SET_READER_CONFIG with AntennaConfiguration/RFTransmitter for one antenna (0 = all).
+   */
   public void setPower(final int antenna, final int dbm) throws IOException {
     final byte[] body;
     try {
@@ -213,7 +234,7 @@ public class LlrpClient {
         roSpecDisabled.set(false);
         connected.set(true);
         listener.onState(STATE_CONNECTED, host + ":" + port + ", LLRP v" + version + ", "
-            + ROSPEC_PREFIX + ROSPEC_ID + ENABLED_SUFFIX);
+          + ROSPEC_PREFIX + ROSPEC_ID + ENABLED_SUFFIX);
       } finally {
         configLock.unlock();
       }
@@ -229,7 +250,7 @@ public class LlrpClient {
    */
   private int negotiateVersion() throws IOException {
     final Llrp.Message supportedResponse =
-        request(GET_SUPPORTED_VERSION, new byte[0], NEGOTIATION_VERSION);
+      request(GET_SUPPORTED_VERSION, new byte[0], NEGOTIATION_VERSION);
     final LlrpMessages.VersionInfo info;
     try {
       info = LlrpMessages.parseGetSupportedVersionResponse(supportedResponse.body());
@@ -239,7 +260,7 @@ public class LlrpClient {
     final int selected = Math.min(VERSION, info.supportedVersion());
     if (selected < VERSION) {
       throw new IOException("Reader does not support LLRP 2.0 (version " + VERSION + "); advertises "
-          + info.supportedVersion());
+        + info.supportedVersion());
     }
     request(SET_PROTOCOL_VERSION, LlrpMessages.protocolVersionBody(selected), NEGOTIATION_VERSION);
     return selected;
@@ -278,7 +299,7 @@ public class LlrpClient {
         final String detail = statusDescription(message.body(), statusOffset);
         // the reader's own words are the useful part: "Illegal START_ROSPEC on ROSpec 1 ..."
         throw new IOException("LLRP type " + type + " failed with status " + status
-            + (detail.isBlank() ? "" : ": " + detail));
+          + (detail.isBlank() ? "" : ": " + detail));
       }
       return message;
     } catch (final TimeoutException _) {
@@ -290,14 +311,6 @@ public class LlrpClient {
       throw new IOException("Interrupted");
     } finally {
       pending.remove(id);
-    }
-  }
-
-  private static int responseStatus(final Llrp.Message message, final int statusOffset) throws IOException {
-    try {
-      return statusCode(message.body(), statusOffset);
-    } catch (final IllegalArgumentException exception) {
-      throw new IOException("Malformed LLRP response type " + message.type(), exception);
     }
   }
 
@@ -321,11 +334,6 @@ public class LlrpClient {
     }
   }
 
-  private static boolean awaitReconnect() {
-    LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(LlrpClient.RECONNECT_DELAY_MS));
-    return !Thread.currentThread().isInterrupted();
-  }
-
   private void applyPendingPower() {
     final PowerSetting power = powerSetting.get();
     if (power == null) {
@@ -337,14 +345,6 @@ public class LlrpClient {
       // Pending power must not take the session into a reconnect loop.
       LOG.warn("Pending reader power was rejected: {}", exception.getMessage());
       powerSetting.set(null);
-    }
-  }
-
-  private static String normalizeFilter(final String prefix) throws IOException {
-    try {
-      return LlrpMessages.normalizeEpcPrefix(prefix);
-    } catch (final IllegalArgumentException exception) {
-      throw new IOException(exception.getMessage());
     }
   }
 
@@ -374,5 +374,14 @@ public class LlrpClient {
     } else {
       listener.onState(STATE_CONNECTED, ROSPEC_PREFIX + ROSPEC_ID + ENABLED_SUFFIX);
     }
+  }
+
+  public interface Listener {
+    void onReads(final List<TagRead> reads);
+
+    void onState(final String state, final String detail);
+  }
+
+  private record PowerSetting(int antenna, int dbm) {
   }
 }

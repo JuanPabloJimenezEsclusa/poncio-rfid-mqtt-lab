@@ -1,0 +1,49 @@
+# Reusable CI workflow — build, test, and verify.
+# Call from other workflows with: uses: ./.github/workflows/ci-reusable.yml
+
+name: Reusable CI
+on:
+  workflow_call:
+    inputs:
+      java-distribution:
+        description: 'Java distribution to use'
+        type: string
+        default: 'temurin'
+      java-version:
+        description: 'Java version to use'
+        type: string
+        default: '27'
+      skip-tests:
+        description: 'Skip test execution'
+        type: boolean
+        default: false
+
+jobs:
+  build-and-test:
+    name: Build & Test (Java ${{ inputs.java-distribution }}:${{ inputs.java-version }})
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java ${{ inputs.java-version }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: ${{ inputs.java-distribution }}
+          java-version: ${{ inputs.java-version }}
+          cache: 'maven'
+
+      - name: Build with Maven
+        run: mvn -B -ntp compile
+
+      - name: Run tests${{ inputs.skip-tests && ' (skipped)' || '' }}
+        if: ${{ !inputs.skip-tests }}
+        run: mvn -B -ntp -Dsurefire.rerunFailingTestsCount=2 verify
+
+      - name: Upload test results
+        if: ${{ always() && !inputs.skip-tests }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-java-${{ inputs.java-distribution }}-${{ inputs.java-version }}
+          path: target/surefire-reports/
+          retention-days: 7

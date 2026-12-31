@@ -14,7 +14,6 @@ import dev.jpje.rfidmqtt.llrp.TagRead;
 import dev.jpje.rfidmqtt.reader.VirtualLlrpReader;
 import org.junit.jupiter.api.Test;
 
-/** Real TCP session between the LLRP client and the virtual reader (no MQTT). */
 class LlrpEndToEndTest {
 
   private static final Duration AWAIT = Duration.ofSeconds(5);
@@ -36,6 +35,29 @@ class LlrpEndToEndTest {
   private static final int MAX_RSSI = -35;
   private static final int UNKNOWN_ANTENNA = 3;
 
+  private static LlrpClient client(final VirtualLlrpReader reader, final List<String> states) {
+    return client(reader, states, new CopyOnWriteArrayList<>());
+  }
+
+  private static LlrpClient client(final VirtualLlrpReader reader, final List<String> states,
+                                   final List<TagRead> reads) {
+    return new LlrpClient("localhost", reader.getPort(), new LlrpClient.Listener() {
+      @Override
+      public void onReads(final List<TagRead> tagReads) {
+        reads.addAll(tagReads);
+      }
+
+      @Override
+      public void onState(final String state, final String detail) {
+        states.add(state);
+      }
+    });
+  }
+
+  private static void awaitState(final List<String> states, final String state) {
+    await().atMost(AWAIT).until(() -> states.contains(state));
+  }
+
   @Test
   void inventoryFlowsBetweenStartAndStop() throws Exception {
     final List<TagRead> reads = new CopyOnWriteArrayList<>();
@@ -47,7 +69,7 @@ class LlrpEndToEndTest {
       awaitState(states, CONNECTED);
 
       await().during(Duration.ofMillis(300)).untilAsserted(() ->
-          assertThat(reads).as("no reads before START_ROSPEC").isEmpty());
+        assertThat(reads).as("no reads before START_ROSPEC").isEmpty());
 
       client.startInventory();
       await().atMost(AWAIT).until(() -> reads.size() > MIN_READS);
@@ -61,7 +83,7 @@ class LlrpEndToEndTest {
       await().pollDelay(Duration.ofMillis(250)).until(() -> true);
       final int afterStop = reads.size();
       await().during(Duration.ofMillis(400)).untilAsserted(() ->
-          assertThat(reads).as("no reads after STOP_ROSPEC").hasSize(afterStop));
+        assertThat(reads).as("no reads after STOP_ROSPEC").hasSize(afterStop));
 
       client.stop();
       assertThatThrownBy(client::startInventory).as("start after client stop").isInstanceOf(IOException.class);
@@ -83,9 +105,9 @@ class LlrpEndToEndTest {
       // DISABLE_ROSPEC teaches the legal INACTIVE -> DISABLED edge: START now fails with status 101.
       client.disableRoSpec();
       assertThatThrownBy(client::startInventory)
-          .as("START from DISABLED")
-          .isInstanceOf(IOException.class)
-          .hasMessageContaining("Illegal START_ROSPEC");
+        .as("START from DISABLED")
+        .isInstanceOf(IOException.class)
+        .hasMessageContaining("Illegal START_ROSPEC");
       assertThat(states).as("disabled state event").contains(ROSPEC_DISABLED);
 
       client.enableRoSpec();
@@ -131,7 +153,7 @@ class LlrpEndToEndTest {
       client.setFilter("E280");
       assertThat(reader.config()).as("updated filter").containsEntry("filter", "E280");
       await().atMost(AWAIT).until(() -> states.stream()
-          .filter(INVENTORY_RUNNING::equals).count() >= 2);
+        .filter(INVENTORY_RUNNING::equals).count() >= 2);
       client.stop();
     }
   }
@@ -166,28 +188,5 @@ class LlrpEndToEndTest {
       assertThat(reader.power(1)).as("default power after rejected pending power").isEqualTo(DEFAULT_POWER_DBM);
       client.stop();
     }
-  }
-
-  private static LlrpClient client(final VirtualLlrpReader reader, final List<String> states) {
-    return client(reader, states, new CopyOnWriteArrayList<>());
-  }
-
-  private static LlrpClient client(final VirtualLlrpReader reader, final List<String> states,
-      final List<TagRead> reads) {
-    return new LlrpClient("localhost", reader.getPort(), new LlrpClient.Listener() {
-      @Override
-      public void onReads(final List<TagRead> tagReads) {
-        reads.addAll(tagReads);
-      }
-
-      @Override
-      public void onState(final String state, final String detail) {
-        states.add(state);
-      }
-    });
-  }
-
-  private static void awaitState(final List<String> states, final String state) {
-    await().atMost(AWAIT).until(() -> states.contains(state));
   }
 }
